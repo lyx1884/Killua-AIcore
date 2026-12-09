@@ -95,17 +95,14 @@ case 'tiktok': {
             return num.toString()
         }
 
-        const caption = `*┏━━━━❏*
+        
+const caption = `*┏━━━━❏*
 ┃ \`Título\`: *${result.title || 'Sin título'}*
 ┃ \`Autor\`: *${author.nickname || 'Desconocido'} (@${author.unique_id || 'unknown'})*
-┃ \`Duración\`: *${result.duration || '0:00'}*
-┃ \`Vistas\`: *${formatNumber(stats.play_count || stats.views)}*
-┃ \`Likes\`: *${formatNumber(stats.digg_count || stats.likes)}*
-┃ \`Comentarios\`: *${formatNumber(stats.comment_count || stats.comments)}*
-┃ \`Compartido\`: *${formatNumber(stats.share_count || stats.shares)}*
 ┃ \`Enlace\`: *${q}*
 ┃ \`Pedido por:\` *@${sender.split('@')[0]}*
 *┗━━━━❏*`
+
 
         // Verificar si es imagen con audio
         if (result.images && result.images.length === 1 && result.music) {
