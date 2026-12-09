@@ -2,13 +2,13 @@ import { watchFile, unwatchFile } from 'fs'
 import chalk from 'chalk'
 import { fileURLToPath } from 'url'
 
-global.owner = ['18299826548', '', '', '']
-global.dev = '⁷⁷⁷𝐱𝐩___ 🇦🇱'
-global.org = '⁷⁷⁷𝐱𝐩___ Operacion.js'
-global.botName = '𝗞𝗶𝗹𝗹𝘂𝗮-𝗪𝗮 𝗖𝗼𝗿𝗲 🌳'
-global.vs = '1.core.js'
-global.prefix = ['.', '+']
-global.packname = '⁷⁷⁷𝐱𝐩___'
+global.owner = ['16693024950', '', '', '']
+global.dev = '𝕯ᴇᴠɪɪ'
+global.org = '𝗔𝗜𝗰𝗼𝗿𝗲 Operacion.js'
+global.botName = '𝗞𝗶𝗹𝗹𝘂𝗮-𝗔𝗜𝗰𝗼𝗿𝗲'
+global.vs = '2-𝗔𝗜𝗰𝗼𝗿𝗲'
+global.prefix = ['.']
+global.packname = '𝗔𝗜𝗰𝗼𝗿𝗲.𝗷𝘀'
 global.icono = ''
 global.banner = 'https://cdn.skyultraplus.com/uploads/u3/9dc7a2893b11c827.jpg'
 global.apikey = 'key-core'
