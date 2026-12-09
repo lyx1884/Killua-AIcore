@@ -1,0 +1,39 @@
+{
+  "name": "Killua-AIcore",
+  "version": "2.core",
+  "description": "Killua-AIcore WhatsApp-Bot MD",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node --max-old-space-size=4096 --max-semi-space-size=2048 --optimize-for-size --use-strict --stack-size=8192 --max-http-header-size=131072 --no-warnings --http-parser=legacy --dns-result-order=ipv4first index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leoxito/KilluaCore.js.git"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@whiskeysockets/baileys": "^7.0.0-rc.9",
+    "axios": "^1.6.0",
+    "axios-cookiejar-support": "^6.0.5",
+    "canvas": "^3.2.1",
+    "chalk": "^5.3.0",
+    "cheerio": "^1.1.2",
+    "crypto": "^1.0.1",
+    "fluent-ffmpeg": "^2.1.2",
+    "form-data": "^4.0.0",
+    "lodash": "^4.17.21",
+    "lowdb": "^3.0.0",
+    "moment-timezone": "^0.5.37",
+    "node-cache": "^5.1.2",
+    "node-fetch": "^3.3.2",
+    "pino": "^8.16.0",
+    "qrcode": "^1.5.4",
+    "tough-cookie": "^6.0.0",
+    "twemoji": "^14.0.2",
+    "wa-sticker-formatter": "^4.4.4",
+    "yt-search": "^2.10.4"
+  },
+  "author": "𝕯ᴇᴠɪɪɪ",
+  "license": "ISC"
+}
