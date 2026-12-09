@@ -6,7 +6,7 @@ case 'cmdlist': case 'killualist': case 'comandos': case 'help': case 'menu': {
     const menuResult = menuContent(pushName, usedPrefix, global.botName, global.dev, false, body, senderNumber)
 
     await conn.sendMessage(from, {
-        video: { url: 'https://files.catbox.moe/cgrl5u.mp4' },
+        video: getMenuVideo(),
         caption: menuResult.text,
         gifPlayback: true,
         contextInfo: {
@@ -14,7 +14,7 @@ case 'cmdlist': case 'killualist': case 'comandos': case 'help': case 'menu': {
             isForwarded: true,
             forwardedNewsletterMessageInfo: {
                 newsletterJid: '120363422673025255@newsletter',
-                newsletterName: '✐ 𝐊𝐢𝐥𝐥𝐮𝐚-𝐖𝐚 𝐂𝐨𝐫𝐞 𝐂𝐡𝐚𝐧𝐧𝐞𝐥 𝐎𝐟𝐢𝐜𝐢𝐚𝐥',
+                newsletterName: '✐ 𝐊𝐢𝐥𝐥𝐮𝐚-𝐖𝐚 𝐂𝐨𝐫𝐞 𝐎𝐟𝐢𝐜𝐢𝐚𝐥',
                 serverMessageId: 100
             }
         }
