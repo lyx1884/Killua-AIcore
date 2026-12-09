@@ -20,7 +20,7 @@ case 'p': {
     if (latenciaFicticia < 5) latenciaFicticia = Math.floor(Math.random() * (15 - 5) + 5);
 
     await conn.sendMessage(from, { 
-        text: `⚡️*Pong:* \`${latenciaFicticia} ms\``, 
+        text: `⚡️𝐏𝐎𝐎𝐍𝐆. \`${latenciaFicticia} ms\``, 
         edit: msg.key 
     });
     break
