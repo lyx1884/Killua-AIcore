@@ -1,221 +1,242 @@
-// category: utilidades
-case 'stickeraudio':
-case 'sa': {
-    const desc = 'Crea stickers con audio'
+const { downloadMediaMessage, proto, prepareWAMessageMedia, generateWAMessageFromContent } = require('@whiskeysockets/baileys');
+const { Sticker, StickerTypes } = require('wa-sticker-formatter');
+const { execFile } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const { join } = require('path');
 
-    const baileys = await import('@whiskeysockets/baileys')
-    const { proto, prepareWAMessageMedia, generateWAMessageFromContent } = baileys
-    const { execFile } = await import('child_process')
-    const crypto = await import('crypto')
-    const pathMod = await import('path')
-    const { fileURLToPath } = await import('url')
+const TMP_TTL_MS = 5 * 60 * 1000;
 
-    const baseDir = typeof __dirname !== 'undefined'
-        ? __dirname
-        : pathMod.dirname(fileURLToPath(import.meta.url))
+function obtenerDirTmp() {
+    const tmpDir = join(__dirname, 'tmp');
+    if (!fs.existsSync(tmpDir)) {
+        fs.mkdirSync(tmpDir, { recursive: true });
+    }
+    return tmpDir;
+}
 
-    // 🔴 LIMPIAR ARCHIVOS TEMPORALES ANTIGUOS
+function limpiarTemporalesAntiguos(tmpDir, maxAgeMs = TMP_TTL_MS) {
     try {
-        const tmpDir = join(baseDir, 'tmp')
-        if (fs.existsSync(tmpDir)) {
-            const files = fs.readdirSync(tmpDir)
-            let deleted = 0
-            for (const file of files) {
-                const filePath = join(tmpDir, file)
-                // Borrar archivos con más de 5 minutos
-                if (Date.now() - fs.statSync(filePath).mtimeMs > 300000) {
-                    fs.unlinkSync(filePath)
-                    deleted++
-                }
-            }
-            if (deleted > 0) console.log(chalk.yellow(`🧹 Limpiados ${deleted} archivos temporales`))
-        }
-    } catch (e) {}
+        if (!fs.existsSync(tmpDir)) return;
+        const files = fs.readdirSync(tmpDir);
+        let deleted = 0;
 
-    const parchearProtoAudioSticker = () => {
-        const Message = proto?.Message
-        const StickerMessage = proto?.Message?.StickerMessage
-        const AudioMessage = proto?.Message?.AudioMessage
-        if (!Message || !StickerMessage || !AudioMessage) return
-
-        if (!StickerMessage.__audioStickerPatchedV4) {
-            const origStkEncode = StickerMessage.encode.bind(StickerMessage)
-            const origStkFrom = StickerMessage.fromObject.bind(StickerMessage)
-            const origStkTo = StickerMessage.toObject.bind(StickerMessage)
-
-            let nativoAudio = false
+        for (const file of files) {
+            const filePath = join(tmpDir, file);
             try {
-                const probe = origStkEncode({ audioMessage: { mimetype: 'audio/ogg; codecs=opus' } }).finish()
-                nativoAudio = Boolean(probe && probe.length > 0)
+                const stat = fs.statSync(filePath);
+                if (Date.now() - stat.mtimeMs > maxAgeMs) {
+                    fs.unlinkSync(filePath);
+                    deleted++;
+                }
             } catch {}
-
-            if (!nativoAudio) {
-                StickerMessage.fromObject = function (object) {
-                    const m = origStkFrom(object)
-                    if (object && typeof object === 'object') {
-                        if (object.__field24 != null) m.__field24 = Number(object.__field24)
-                        if (object.emojis != null) m.emojis = String(object.emojis)
-                        if (object.audioMessage != null) {
-                            m.audioMessage = AudioMessage.fromObject(object.audioMessage)
-                        }
-                    }
-                    return m
-                }
-
-                StickerMessage.toObject = function (message, options) {
-                    const obj = origStkTo(message, options)
-                    if (message && typeof message === 'object') {
-                        if (message.__field24 != null) obj.__field24 = message.__field24
-                        if (message.emojis != null) obj.emojis = message.emojis
-                        if (message.audioMessage != null) {
-                            obj.audioMessage = AudioMessage.toObject(message.audioMessage, options)
-                        }
-                    }
-                    return obj
-                }
-
-                StickerMessage.encode = function (message, writer) {
-                    writer = origStkEncode(message, writer)
-                    if (message && typeof message === 'object') {
-                        if (message.__field24 != null) {
-                            writer.uint32(192).uint32(Number(message.__field24))
-                        }
-                        if (message.emojis != null) {
-                            writer.uint32(202).string(String(message.emojis))
-                        }
-                        if (message.audioMessage != null) {
-                            AudioMessage.encode(message.audioMessage, writer.uint32(210).fork()).ldelim()
-                        }
-                    }
-                    return writer
-                }
-            }
-
-            StickerMessage.__audioStickerPatchedV4 = true
         }
 
-        if (!Message.__audioStickerPatchedV4) {
-            const origMsgEncode = Message.encode.bind(Message)
-            const origMsgFrom = Message.fromObject.bind(Message)
-            const origMsgTo = Message.toObject.bind(Message)
-
-            Message.fromObject = function (object) {
-                const m = origMsgFrom(object)
-                if (object && typeof object === 'object' && object.audioStickerMessage != null) {
-                    const inner = object.audioStickerMessage.message || object.audioStickerMessage
-                    m.audioStickerMessage = {
-                        message: Message.fromObject(inner)
-                    }
-                }
-                return m
-            }
-
-            Message.toObject = function (message, options) {
-                const obj = origMsgTo(message, options)
-                if (message && typeof message === 'object' && message.audioStickerMessage != null) {
-                    const inner = message.audioStickerMessage.message || message.audioStickerMessage
-                    obj.audioStickerMessage = {
-                        message: Message.toObject(inner, options)
-                    }
-                }
-                return obj
-            }
-
-            Message.encode = function (message, writer) {
-                writer = origMsgEncode(message, writer)
-                if (message && typeof message === 'object' && message.audioStickerMessage != null) {
-                    const inner = message.audioStickerMessage.message || message.audioStickerMessage
-                    const w134 = writer.uint32(1074).fork()
-                    Message.encode(inner, w134.uint32(10).fork()).ldelim()
-                    w134.ldelim()
-                }
-                return writer
-            }
-
-            Message.__audioStickerPatchedV4 = true
+        if (deleted > 0 && typeof chalk !== 'undefined') {
+            console.log(chalk.yellow(`🧹 Limpiados ${deleted} archivos temporales`));
         }
+    } catch {}
+}
+
+function borrarArchivosSeguro(rutas = []) {
+    for (const ruta of rutas) {
+        if (!ruta) continue;
+        try {
+            if (fs.existsSync(ruta)) fs.unlinkSync(ruta);
+        } catch {}
     }
+}
 
-    const convertirAudioOpus = (audioBuffer) => {
-        return new Promise((resolve, reject) => {
-            const tmpDir = join(baseDir, 'tmp')
-            if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true })
-            const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-            const inPath = join(tmpDir, `in_${id}.bin`)
-            const outPath = join(tmpDir, `out_${id}.ogg`)
+function parchearProtoAudioSticker() {
+    const Message = proto?.Message;
+    const StickerMessage = proto?.Message?.StickerMessage;
+    const AudioMessage = proto?.Message?.AudioMessage;
+    if (!Message || !StickerMessage || !AudioMessage) return;
 
-            fs.writeFileSync(inPath, audioBuffer)
+    if (!StickerMessage.__audioStickerPatchedV4) {
+        const origStkEncode = StickerMessage.encode.bind(StickerMessage);
+        const origStkFrom = StickerMessage.fromObject.bind(StickerMessage);
+        const origStkTo = StickerMessage.toObject.bind(StickerMessage);
 
-            execFile(
-                'ffmpeg',
-                [
-                    '-y',
-                    '-i', inPath,
-                    '-vn',
-                    '-c:a', 'libopus',
-                    '-b:a', '48k',
-                    '-ar', '48000',
-                    '-ac', '1',
-                    '-f', 'ogg',
-                    outPath
-                ],
-                { timeout: 25000 },
-                (err) => {
-                    try { if (fs.existsSync(inPath)) fs.unlinkSync(inPath) } catch {}
-                    if (err) {
-                        try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath) } catch {}
-                        return reject(err)
-                    }
-                    try {
-                        const outBuf = fs.readFileSync(outPath)
-                        try { fs.unlinkSync(outPath) } catch {}
-                        resolve(outBuf)
-                    } catch (readErr) {
-                        reject(readErr)
+        let nativoAudio = false;
+        try {
+            const probe = origStkEncode({ audioMessage: { mimetype: 'audio/ogg; codecs=opus' } }).finish();
+            nativoAudio = Boolean(probe && probe.length > 0);
+        } catch {}
+
+        if (!nativoAudio) {
+            StickerMessage.fromObject = function (object) {
+                const m = origStkFrom(object);
+                if (object && typeof object === 'object') {
+                    if (object.__field24 != null) m.__field24 = Number(object.__field24);
+                    if (object.emojis != null) m.emojis = String(object.emojis);
+                    if (object.audioMessage != null) {
+                        m.audioMessage = AudioMessage.fromObject(object.audioMessage);
                     }
                 }
-            )
-        })
+                return m;
+            };
+
+            StickerMessage.toObject = function (message, options) {
+                const obj = origStkTo(message, options);
+                if (message && typeof message === 'object') {
+                    if (message.__field24 != null) obj.__field24 = message.__field24;
+                    if (message.emojis != null) obj.emojis = message.emojis;
+                    if (message.audioMessage != null) {
+                        obj.audioMessage = AudioMessage.toObject(message.audioMessage, options);
+                    }
+                }
+                return obj;
+            };
+
+            StickerMessage.encode = function (message, writer) {
+                writer = origStkEncode(message, writer);
+                if (message && typeof message === 'object') {
+                    if (message.__field24 != null) {
+                        writer.uint32(192).uint32(Number(message.__field24));
+                    }
+                    if (message.emojis != null) {
+                        writer.uint32(202).string(String(message.emojis));
+                    }
+                    if (message.audioMessage != null) {
+                        AudioMessage.encode(message.audioMessage, writer.uint32(210).fork()).ldelim();
+                    }
+                }
+                return writer;
+            };
+        }
+
+        StickerMessage.__audioStickerPatchedV4 = true;
     }
+
+    if (!Message.__audioStickerPatchedV4) {
+        const origMsgEncode = Message.encode.bind(Message);
+        const origMsgFrom = Message.fromObject.bind(Message);
+        const origMsgTo = Message.toObject.bind(Message);
+
+        Message.fromObject = function (object) {
+            const m = origMsgFrom(object);
+            if (object && typeof object === 'object' && object.audioStickerMessage != null) {
+                const inner = object.audioStickerMessage.message || object.audioStickerMessage;
+                m.audioStickerMessage = {
+                    message: Message.fromObject(inner)
+                };
+            }
+            return m;
+        };
+
+        Message.toObject = function (message, options) {
+            const obj = origMsgTo(message, options);
+            if (message && typeof message === 'object' && message.audioStickerMessage != null) {
+                const inner = message.audioStickerMessage.message || message.audioStickerMessage;
+                obj.audioStickerMessage = {
+                    message: Message.toObject(inner, options)
+                };
+            }
+            return obj;
+        };
+
+        Message.encode = function (message, writer) {
+            writer = origMsgEncode(message, writer);
+            if (message && typeof message === 'object' && message.audioStickerMessage != null) {
+                const inner = message.audioStickerMessage.message || message.audioStickerMessage;
+                const w134 = writer.uint32(1074).fork();
+                Message.encode(inner, w134.uint32(10).fork()).ldelim();
+                w134.ldelim();
+            }
+            return writer;
+        };
+
+        Message.__audioStickerPatchedV4 = true;
+    }
+}
+
+function convertirAudioOpus(audioBuffer, tmpDir) {
+    return new Promise((resolve, reject) => {
+        const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const inPath = join(tmpDir, `in_${id}.bin`);
+        const outPath = join(tmpDir, `out_${id}.ogg`);
+
+        fs.writeFileSync(inPath, audioBuffer);
+
+        execFile(
+            'ffmpeg',
+            [
+                '-y',
+                '-i', inPath,
+                '-vn',
+                '-c:a', 'libopus',
+                '-b:a', '48k',
+                '-ar', '48000',
+                '-ac', '1',
+                '-f', 'ogg',
+                outPath
+            ],
+            { timeout: 25000 },
+            (err) => {
+                if (err) {
+                    borrarArchivosSeguro([inPath, outPath]);
+                    return reject(err);
+                }
+                try {
+                    const outBuf = fs.readFileSync(outPath);
+                    borrarArchivosSeguro([inPath, outPath]);
+                    resolve(outBuf);
+                } catch (readErr) {
+                    borrarArchivosSeguro([inPath, outPath]);
+                    reject(readErr);
+                }
+            }
+        );
+    });
+}
+
+async function run({ conn, msg, from, reply, isGroup, sender, q = '', logger }) {
+    const tmpDir = obtenerDirTmp();
+    limpiarTemporalesAntiguos(tmpDir, TMP_TTL_MS);
 
     try {
-        if (!isGroup) return
+        if (typeof isGroup === 'boolean' && !isGroup) return;
 
-        const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage
-        const isAudio = msg.message?.audioMessage || quoted?.audioMessage
-        const isImage = msg.message?.imageMessage || quoted?.imageMessage
-        const isVideo = msg.message?.videoMessage || quoted?.videoMessage
-        const isSticker = msg.message?.stickerMessage || quoted?.stickerMessage
+        const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+        const isAudio = msg.message?.audioMessage || quoted?.audioMessage;
+        const isImage = msg.message?.imageMessage || quoted?.imageMessage;
+        const isVideo = msg.message?.videoMessage || quoted?.videoMessage;
+        const isSticker = msg.message?.stickerMessage || quoted?.stickerMessage;
 
         if (!isAudio) {
-            return reply(`🔊 *Debes responder a un audio para hacerlo* \`Sticker con audio\``)
+            return reply(`🔊 *Debes responder a un audio para hacerlo* \`Sticker con audio\``);
         }
 
-        let [customPack, customAuthor] = (q || '').split('/')
-        const userPack = customPack ? customPack.trim() : (global.db.data.users[sender]?.stickerPack || global.packname)
-        const userAuthor = customAuthor ? customAuthor.trim() : (global.db.data.users[sender]?.stickerAuthor || global.dev)
+        const logOpts = {
+            logger: logger || { level: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {}, trace: () => {}, child: () => logOpts.logger },
+            reuploadRequest: conn.updateMediaMessage
+        };
+
+        const [customPack, customAuthor] = String(q || '').split('/');
+        const userPack = customPack && customPack.trim()
+            ? customPack.trim()
+            : (global?.db?.data?.users?.[sender]?.stickerPack || global?.packname || 'StickerAudio');
+        const userAuthor = customAuthor && customAuthor.trim()
+            ? customAuthor.trim()
+            : (global?.db?.data?.users?.[sender]?.stickerAuthor || global?.dev || 'ZzawX');
 
         const audioMsgObj = msg.message?.audioMessage
             ? msg
-            : { message: { audioMessage: quoted.audioMessage } }
+            : { message: { audioMessage: quoted.audioMessage } };
 
-        const rawAudioBuffer = await downloadMediaMessage(
-            audioMsgObj,
-            'buffer',
-            {},
-            { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
-        )
+        const rawAudioBuffer = await downloadMediaMessage(audioMsgObj, 'buffer', {}, logOpts);
 
-        let stickerBuffer
-        let esAnimado = false
+        let stickerBuffer;
+        let esAnimado = false;
 
         if (isImage || isVideo || isSticker) {
             if (isVideo) {
-                const duration = msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds
+                const duration = msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds;
                 if (duration > 15) {
-                    return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
+                    return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`);
                 }
-                esAnimado = true
+                esAnimado = true;
             }
 
             const mediaMsgObj = (msg.message?.imageMessage || msg.message?.videoMessage || msg.message?.stickerMessage)
@@ -226,14 +247,9 @@ case 'sa': {
                         : isVideo
                             ? { videoMessage: quoted.videoMessage }
                             : { stickerMessage: quoted.stickerMessage }
-                }
+                };
 
-            const baseBuffer = await downloadMediaMessage(
-                mediaMsgObj,
-                'buffer',
-                {},
-                { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
-            )
+            const baseBuffer = await downloadMediaMessage(mediaMsgObj, 'buffer', {}, logOpts);
 
             const sticker = new Sticker(baseBuffer, {
                 pack: userPack,
@@ -242,13 +258,13 @@ case 'sa': {
                 categories: ['🔊'],
                 quality: isVideo ? 20 : 50,
                 background: 'transparent'
-            })
-            stickerBuffer = await sticker.toBuffer()
+            });
+            stickerBuffer = await sticker.toBuffer();
         } else {
             const pixelPng = Buffer.from(
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
                 'base64'
-            )
+            );
             const sticker = new Sticker(pixelPng, {
                 pack: userPack,
                 author: userAuthor,
@@ -256,17 +272,17 @@ case 'sa': {
                 categories: ['🔊'],
                 quality: 50,
                 background: 'transparent'
-            })
-            stickerBuffer = await sticker.toBuffer()
+            });
+            stickerBuffer = await sticker.toBuffer();
         }
 
-        const opusBuffer = await convertirAudioOpus(rawAudioBuffer)
+        const opusBuffer = await convertirAudioOpus(rawAudioBuffer, tmpDir);
         const duracionSeg = Math.max(
             1,
             Math.min(60, Number(msg.message?.audioMessage?.seconds || quoted?.audioMessage?.seconds || 5))
-        )
+        );
 
-        parchearProtoAudioSticker()
+        parchearProtoAudioSticker();
 
         const [stickerMedia, audioMedia] = await Promise.all([
             prepareWAMessageMedia(
@@ -277,9 +293,9 @@ case 'sa': {
                 { audio: opusBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: true },
                 { upload: conn.waUploadToServer, mediaTypeOverride: 'ptt' }
             )
-        ])
+        ]);
 
-        const am = audioMedia.audioMessage
+        const am = audioMedia.audioMessage;
         const audioObj = {
             url: am.url,
             mimetype: 'audio/ogg; codecs=opus',
@@ -290,7 +306,7 @@ case 'sa': {
             fileEncSha256: am.fileEncSha256,
             directPath: am.directPath,
             mediaKeyTimestamp: am.mediaKeyTimestamp
-        }
+        };
 
         const stickerMsgObj = {
             ...stickerMedia.stickerMessage,
@@ -305,13 +321,13 @@ case 'sa': {
             __field24: 0,
             emojis: '🔊',
             audioMessage: audioObj
-        }
+        };
 
         const waMsg = generateWAMessageFromContent(
             from,
             {
                 messageContextInfo: {
-                    messageSecret: crypto.default.randomBytes(32)
+                    messageSecret: crypto.randomBytes(32)
                 },
                 audioStickerMessage: {
                     message: {
@@ -320,14 +336,23 @@ case 'sa': {
                 }
             },
             { userJid: conn.user?.id }
-        )
+        );
 
         await conn.relayMessage(from, waMsg.message, {
             messageId: waMsg.key.id
-        })
-
+        });
     } catch (e) {
-        reply(`🪵 Error: ${e.message}`)
+        reply(`🪵 Error: ${e.message}`);
+    } finally {
+        limpiarTemporalesAntiguos(tmpDir, TMP_TTL_MS);
     }
-    break
 }
+
+const handler = run;
+handler.command = ['stickeraudio', 'sa', 'sticker-audio'];
+handler.tags = ['utilidades'];
+handler.desc = 'Crea stickers con audio';
+
+module.exports = handler;
+module.exports.run = run;
+module.exports.handler = handler;
