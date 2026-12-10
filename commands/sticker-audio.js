@@ -148,14 +148,14 @@ case 'stickeraudio': {
         }
     }
 
-    const convertirAudioOpus = (audioBuffer) => {
+    const convertirAudioOpus = (mediaBuffer) => {
         return new Promise((resolve, reject) => {
             if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true })
             const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
             const inPath = join(tmpDir, `in_${id}.bin`)
             const outPath = join(tmpDir, `out_${id}.ogg`)
 
-            fs.writeFileSync(inPath, audioBuffer)
+            fs.writeFileSync(inPath, mediaBuffer)
 
             execFile(
                 'ffmpeg',
@@ -200,8 +200,15 @@ case 'stickeraudio': {
         const isVideo = msg.message?.videoMessage || quoted?.videoMessage
         const isSticker = msg.message?.stickerMessage || quoted?.stickerMessage
 
-        if (!isAudio) {
-            return reply(`🔊 *Debes responder a un audio para hacerlo* \`Sticker con audio\``)
+        if (!isAudio && !isVideo && !isImage && !isSticker) {
+            return reply(`🔊 *Responde a un video, audio o imagen con* \`stickeraudio\` / \`sa\``)
+        }
+
+        if (isVideo) {
+            const duration = msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds
+            if (duration > 15) {
+                return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
+            }
         }
 
         const [customPack, customAuthor] = String(q || '').split('/')
@@ -212,28 +219,30 @@ case 'stickeraudio': {
             ? customAuthor.trim()
             : (global.db.data.users[sender]?.stickerAuthor || global.dev)
 
-        const audioMsgObj = msg.message?.audioMessage
-            ? msg
-            : { message: { audioMessage: quoted.audioMessage } }
+        let rawAudioBuffer = null
+        let duracionSeg = 5
 
-        const rawAudioBuffer = await downloadMediaMessage(
-            audioMsgObj,
-            'buffer',
-            {},
-            { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
-        )
+        if (isAudio) {
+            const audioMsgObj = msg.message?.audioMessage
+                ? msg
+                : { message: { audioMessage: quoted.audioMessage } }
+            rawAudioBuffer = await downloadMediaMessage(
+                audioMsgObj,
+                'buffer',
+                {},
+                { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
+            )
+            duracionSeg = Math.max(
+                1,
+                Math.min(60, Number(msg.message?.audioMessage?.seconds || quoted?.audioMessage?.seconds || 5))
+            )
+        }
 
         let stickerBuffer
         let esAnimado = false
 
         if (isImage || isVideo || isSticker) {
-            if (isVideo) {
-                const duration = msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds
-                if (duration > 15) {
-                    return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
-                }
-                esAnimado = true
-            }
+            esAnimado = Boolean(isVideo)
 
             const mediaMsgObj = (msg.message?.imageMessage || msg.message?.videoMessage || msg.message?.stickerMessage)
                 ? msg
@@ -251,6 +260,15 @@ case 'stickeraudio': {
                 {},
                 { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
             )
+
+            // Si respondieron a un video y no hay audio aparte, extraemos el audio del mismo video
+            if (!rawAudioBuffer && isVideo) {
+                rawAudioBuffer = baseBuffer
+                duracionSeg = Math.max(
+                    1,
+                    Math.min(15, Number(msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds || 5))
+                )
+            }
 
             const sticker = new Sticker(baseBuffer, {
                 pack: userPack,
@@ -277,11 +295,11 @@ case 'stickeraudio': {
             stickerBuffer = await sticker.toBuffer()
         }
 
+        if (!rawAudioBuffer) {
+            return reply(`🔊 *Responde a un video con audio o a un audio para crear el* \`Sticker con audio\``)
+        }
+
         const opusBuffer = await convertirAudioOpus(rawAudioBuffer)
-        const duracionSeg = Math.max(
-            1,
-            Math.min(60, Number(msg.message?.audioMessage?.seconds || quoted?.audioMessage?.seconds || 5))
-        )
 
         parchearProtoAudioSticker()
 
