@@ -7,15 +7,23 @@ case 'stickeraudio': {
     const { downloadMediaMessage, proto, prepareWAMessageMedia, generateWAMessageFromContent } = baileys
     const stickerPkg = await import('wa-sticker-formatter')
     const { Sticker, StickerTypes } = stickerPkg
-    const { execFile } = await import('child_process')
+    const { spawn } = await import('child_process')
     const cryptoMod = await import('crypto')
     const pinoMod = await import('pino')
     const P = pinoMod.default || pinoMod
 
+    const MAX_DURACION_SEG = 11
     const TMP_TTL_MS = 5 * 60 * 1000
     const tmpDir = join(__dirname, 'tmp')
+    const archivosCreados = []
 
-    const limpiarTmp = () => {
+    const asegurarTmp = () => {
+        if (!fs.existsSync(tmpDir)) {
+            fs.mkdirSync(tmpDir, { recursive: true })
+        }
+    }
+
+    const limpiarTmpAntiguos = () => {
         try {
             if (!fs.existsSync(tmpDir)) return
             const files = fs.readdirSync(tmpDir)
@@ -35,11 +43,11 @@ case 'stickeraudio': {
         } catch {}
     }
 
-    const borrarSeguro = (rutas = []) => {
-        for (const r of rutas) {
-            if (!r) continue
+    const limpiarArchivosTurno = () => {
+        while (archivosCreados.length > 0) {
+            const ruta = archivosCreados.pop()
             try {
-                if (fs.existsSync(r)) fs.unlinkSync(r)
+                if (ruta && fs.existsSync(ruta)) fs.unlinkSync(ruta)
             } catch {}
         }
     }
@@ -148,48 +156,62 @@ case 'stickeraudio': {
         }
     }
 
-    const convertirAudioOpus = (mediaBuffer) => {
+    const extraerAudioOpusBuffer = (inputPath, duracion = MAX_DURACION_SEG) => {
         return new Promise((resolve, reject) => {
-            if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true })
-            const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-            const inPath = join(tmpDir, `in_${id}.bin`)
-            const outPath = join(tmpDir, `out_${id}.ogg`)
+            const proc = spawn('ffmpeg', [
+                '-hide_banner',
+                '-loglevel', 'error',
+                '-i', inputPath,
+                '-vn',
+                '-t', String(duracion),
+                '-c:a', 'libopus',
+                '-application', 'voip',
+                '-b:a', '48k',
+                '-vbr', 'on',
+                '-ac', '1',
+                '-ar', '48000',
+                '-map_metadata', '-1',
+                '-avoid_negative_ts', 'make_zero',
+                '-f', 'ogg',
+                'pipe:1'
+            ], { stdio: ['ignore', 'pipe', 'pipe'] })
 
-            fs.writeFileSync(inPath, mediaBuffer)
+            const chunks = []
+            const errChunks = []
+            let terminado = false
 
-            execFile(
-                'ffmpeg',
-                [
-                    '-y',
-                    '-i', inPath,
-                    '-vn',
-                    '-c:a', 'libopus',
-                    '-b:a', '48k',
-                    '-ar', '48000',
-                    '-ac', '1',
-                    '-f', 'ogg',
-                    outPath
-                ],
-                { timeout: 25000 },
-                (err) => {
-                    if (err) {
-                        borrarSeguro([inPath, outPath])
-                        return reject(err)
-                    }
-                    try {
-                        const outBuf = fs.readFileSync(outPath)
-                        borrarSeguro([inPath, outPath])
-                        resolve(outBuf)
-                    } catch (readErr) {
-                        borrarSeguro([inPath, outPath])
-                        reject(readErr)
-                    }
+            const timer = setTimeout(() => {
+                if (!terminado) {
+                    try { proc.kill('SIGKILL') } catch {}
+                    reject(new Error('ffmpeg timeout al extraer audio'))
                 }
-            )
+            }, 25000)
+
+            proc.stdout.on('data', (d) => chunks.push(d))
+            proc.stderr.on('data', (d) => errChunks.push(d))
+            proc.on('error', (e) => {
+                terminado = true
+                clearTimeout(timer)
+                reject(e.code === 'ENOENT' ? new Error('ffmpeg no instalado') : e)
+            })
+            proc.on('close', (code) => {
+                terminado = true
+                clearTimeout(timer)
+                if (code !== 0) {
+                    const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
+                    return reject(new Error(`el video/archivo no tiene audio válido (${errTxt})`))
+                }
+                const outBuf = Buffer.concat(chunks)
+                if (outBuf.length < 200) {
+                    return reject(new Error('el video no tiene pista de audio'))
+                }
+                resolve(outBuf)
+            })
         })
     }
 
-    limpiarTmp()
+    asegurarTmp()
+    limpiarTmpAntiguos()
 
     try {
         if (!isGroup) return
@@ -201,7 +223,7 @@ case 'stickeraudio': {
         const isSticker = msg.message?.stickerMessage || quoted?.stickerMessage
 
         if (!isAudio && !isVideo && !isImage && !isSticker) {
-            return reply(`🔊 *Responde a un video, audio o imagen con* \`stickeraudio\` / \`sa\``)
+            return reply(`🔊 *Responde a un video con audio o a un audio con* \`${usedPrefix}sa\``)
         }
 
         if (isVideo) {
@@ -211,13 +233,19 @@ case 'stickeraudio': {
             }
         }
 
+        const targetUser = global.db?.data?.users?.[realSender] || global.db?.data?.users?.[sender]
         const [customPack, customAuthor] = String(q || '').split('/')
         const userPack = customPack && customPack.trim()
             ? customPack.trim()
-            : (global.db.data.users[sender]?.stickerPack || global.packname)
+            : (targetUser?.stickerPack || global.packname)
         const userAuthor = customAuthor && customAuthor.trim()
             ? customAuthor.trim()
-            : (global.db.data.users[sender]?.stickerAuthor || global.dev)
+            : (targetUser?.stickerAuthor || global.dev)
+
+        const dlOpts = {
+            logger: P({ level: 'silent' }),
+            reuploadRequest: conn.updateMediaMessage
+        }
 
         let rawAudioBuffer = null
         let duracionSeg = 5
@@ -226,15 +254,10 @@ case 'stickeraudio': {
             const audioMsgObj = msg.message?.audioMessage
                 ? msg
                 : { message: { audioMessage: quoted.audioMessage } }
-            rawAudioBuffer = await downloadMediaMessage(
-                audioMsgObj,
-                'buffer',
-                {},
-                { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
-            )
+            rawAudioBuffer = await downloadMediaMessage(audioMsgObj, 'buffer', {}, dlOpts)
             duracionSeg = Math.max(
                 1,
-                Math.min(60, Number(msg.message?.audioMessage?.seconds || quoted?.audioMessage?.seconds || 5))
+                Math.min(MAX_DURACION_SEG, Number(msg.message?.audioMessage?.seconds || quoted?.audioMessage?.seconds || 5))
             )
         }
 
@@ -254,19 +277,13 @@ case 'stickeraudio': {
                             : { stickerMessage: quoted.stickerMessage }
                 }
 
-            const baseBuffer = await downloadMediaMessage(
-                mediaMsgObj,
-                'buffer',
-                {},
-                { logger: P({ level: 'silent' }), reuploadRequest: conn.updateMediaMessage }
-            )
+            const baseBuffer = await downloadMediaMessage(mediaMsgObj, 'buffer', {}, dlOpts)
 
-            // Si respondieron a un video y no hay audio aparte, extraemos el audio del mismo video
             if (!rawAudioBuffer && isVideo) {
                 rawAudioBuffer = baseBuffer
                 duracionSeg = Math.max(
                     1,
-                    Math.min(15, Number(msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds || 5))
+                    Math.min(MAX_DURACION_SEG, Number(msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds || 5))
                 )
             }
 
@@ -296,10 +313,15 @@ case 'stickeraudio': {
         }
 
         if (!rawAudioBuffer) {
-            return reply(`🔊 *Responde a un video con audio o a un audio para crear el* \`Sticker con audio\``)
+            return reply(`🔊 *Responde a un video que tenga audio o a un audio para crear el* \`Sticker con audio\``)
         }
 
-        const opusBuffer = await convertirAudioOpus(rawAudioBuffer)
+        const idTmp = `${Date.now()}_${cryptoMod.randomBytes(3).toString('hex')}`
+        const inPath = join(tmpDir, `sa_in_${idTmp}.bin`)
+        archivosCreados.push(inPath)
+        fs.writeFileSync(inPath, rawAudioBuffer)
+
+        const opusBuffer = await extraerAudioOpusBuffer(inPath, duracionSeg)
 
         parchearProtoAudioSticker()
 
@@ -363,7 +385,8 @@ case 'stickeraudio': {
     } catch (e) {
         reply(`🪵 Error: ${e.message}`)
     } finally {
-        limpiarTmp()
+        limpiarArchivosTurno()
+        limpiarTmpAntiguos()
     }
     break
 }
