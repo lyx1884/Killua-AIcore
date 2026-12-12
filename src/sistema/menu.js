@@ -273,8 +273,8 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
 ┃ *Prefijo* » \`${usedPrefix}\`
 ┃ *Creador* » \`${dev}\`
 ┃ *Update* » \`Beta-2.0\`
-┃ *Uptime* » \`${uptime}\`
-┃ *Sistema* » \`${baileysVersion}\`
+┃ *Upt* » \`${uptime}\`
+┃ *Bly* » \`${baileysVersion}\`
 ┃ *Hora* » \`${horaLocal}\`
 *┗━━━━❏*\n\n`;
 
