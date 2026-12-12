@@ -4,7 +4,7 @@ import path from 'path'
 const videoPath = path.join(
     process.cwd(),
     'MediaCore',
-    'media-menu.mp4'
+    'media-menu.mov'
 )
 
 export const getMenuVideo = () => {
