@@ -264,21 +264,21 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
         }
     }
 
-    const tituloMenu = `👋🏻 *Hola ${pushName}* *Soy 𝗞𝗶𝗹𝗹𝘂𝗮-𝗪𝗮 𝗖𝗼𝗿𝗲* *${saludoTexto}*\n\n`;
+    const tituloMenu = `👋🏻 *Hola ${pushName}* *Soy 𝗞𝗶𝗹𝗹𝘂𝗮-AI* *${saludoTexto}*\n\n`;
 
-    const botTypeStr = isSubBot ? 'Sub-Bot' : 'Killua-Oficial';
+    const botTypeStr = isSubBot ? 'Sub-Bot' : 'Killua-SubAI';
 
     const encabezado = `*┏━━━━❏*
-┃ *👤 Tipo* » *${botTypeStr}*
-┃ *🌱 Prefijo* » \`${usedPrefix}\`
-┃ *👑 Owner* » *${dev}*
-┃ *🌿 Modo* » *core*
-┃ *🕔 Uptime* » *${uptime}*
-┃ *🪵 Baileys* » *${baileysVersion}*
-┃ *🕔 Hora* » *${horaLocal}*
+┃ *Tipo* » > *${botTypeStr}*
+┃ *Prefijo* » > \`${usedPrefix}\`
+┃ *Creador* » > *${dev}*
+┃ *Update* » > *Beta-2.0*
+┃ *Uptime* » > *${uptime}*
+┃ *Sistema* » > *${baileysVersion}*
+┃ *Hora* » > *${horaLocal}*
 *┗━━━━❏*\n\n`;
 
-    const pie = `> *Powered by:* ${dev}`;
+    const pie = `> *Echo Por :* ${dev}`;
 
     categoria = categoriasMap[categoria] || categoria;
 
@@ -289,7 +289,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
         return { text: tituloMenu + encabezado + secciones[categoria] + pie, type: 'success' };
     } else {
         const categoriasDisponibles = Object.keys(secciones).map(c => `*${c}*`).join(', ');
-        const errorMsg = `> ⚡️*_Menu Mal Ejecutado_*`;
+        const errorMsg = `> 🚫*_El Menu esta Teniendo Fallo..._*`;
         return { text: errorMsg, type: 'error' };
     }
 };
