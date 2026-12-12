@@ -14,7 +14,7 @@ case 'cmdlist': case 'killualist': case 'comandos': case 'help': case 'menu': {
             isForwarded: true,
             forwardedNewsletterMessageInfo: {
                 newsletterJid: '120363422673025255@newsletter',
-                newsletterName: '✐ 𝐊𝐢𝐥𝐥𝐮𝐚-𝐖𝐚 𝐂𝐨𝐫𝐞 𝐎𝐟𝐢𝐜𝐢𝐚𝐥',
+                newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
                 serverMessageId: 100
             }
         }
