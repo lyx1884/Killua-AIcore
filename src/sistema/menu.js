@@ -269,13 +269,13 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
     const botTypeStr = isSubBot ? 'Sub-Bot' : 'Killua-SubAI';
 
     const encabezado = `*┏━━━━❏*
-┃ > *Tipo* » *${botTypeStr}*
-┃ > *Prefijo* » \`${usedPrefix}\`
-┃ > *Creador* » > *${dev}*
-┃ > *Update* » *Beta-2.0*
-┃ > *Uptime* » *${uptime}*
-┃ > *Sistema* » *${baileysVersion}*
-┃ > *Hora* » *$horaLocal}*
+┃ *Tipo* » *${botTypeStr}*
+┃ *Prefijo* » \`${usedPrefix}\`
+┃ *Creador* » \`${dev}\`
+┃ *Update* » \`Beta-2.0\`
+┃ *Uptime* » \`${uptime}\`
+┃ *Sistema* » \`${baileysVersion}\`
+┃ *Hora* » \`${horaLocal}\`
 *┗━━━━❏*\n\n`;
 
     const pie = `> *Echo Por :* ${dev}`;
