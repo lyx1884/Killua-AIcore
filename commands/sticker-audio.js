@@ -1,3 +1,4 @@
+
 // category: utilidades
 case 'sa':
 case 'stickeraudio': {
@@ -19,44 +20,6 @@ case 'stickeraudio': {
     const P = pinoMod.default || pinoMod
 
     const MAX_DURACION_SEG = 11
-    const TMP_TTL_MS = 5 * 60 * 1000
-    const tmpDir = join(__dirname, 'tmp')
-    const archivosCreados = []
-
-    const asegurarTmp = () => {
-        if (!fs.existsSync(tmpDir)) {
-            fs.mkdirSync(tmpDir, { recursive: true })
-        }
-    }
-
-    const limpiarTmpAntiguos = () => {
-        try {
-            if (!fs.existsSync(tmpDir)) return
-            const files = fs.readdirSync(tmpDir)
-            let deleted = 0
-            for (const file of files) {
-                const filePath = join(tmpDir, file)
-                try {
-                    if (Date.now() - fs.statSync(filePath).mtimeMs > TMP_TTL_MS) {
-                        fs.unlinkSync(filePath)
-                        deleted++
-                    }
-                } catch {}
-            }
-            if (deleted > 0 && typeof chalk !== 'undefined') {
-                console.log(chalk.yellow(`🧹 Limpiados ${deleted} archivos temporales`))
-            }
-        } catch {}
-    }
-
-    const limpiarArchivosTurno = () => {
-        while (archivosCreados.length > 0) {
-            const ruta = archivosCreados.pop()
-            try {
-                if (ruta && fs.existsSync(ruta)) fs.unlinkSync(ruta)
-            } catch {}
-        }
-    }
 
     const desempaquetarMensaje = (rawMsg) => {
         if (!rawMsg || typeof rawMsg !== 'object') return null
@@ -187,12 +150,12 @@ case 'stickeraudio': {
         }
     }
 
-    const extraerAudioOpusBuffer = (inputPath, duracion = MAX_DURACION_SEG) => {
+    const extraerAudioOpusMemoria = (inputBuffer, duracion = MAX_DURACION_SEG) => {
         return new Promise((resolve, reject) => {
             const proc = spawn('ffmpeg', [
                 '-hide_banner',
                 '-loglevel', 'error',
-                '-i', inputPath,
+                '-i', 'pipe:0',
                 '-vn',
                 '-t', String(duracion),
                 '-c:a', 'libopus',
@@ -205,7 +168,7 @@ case 'stickeraudio': {
                 '-avoid_negative_ts', 'make_zero',
                 '-f', 'ogg',
                 'pipe:1'
-            ], { stdio: ['ignore', 'pipe', 'pipe'] })
+            ], { stdio: ['pipe', 'pipe', 'pipe'] })
 
             const chunks = []
             const errChunks = []
@@ -220,6 +183,7 @@ case 'stickeraudio': {
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
+            proc.stdin.on('error', () => {})
             proc.on('error', (e) => {
                 terminado = true
                 clearTimeout(timer)
@@ -238,11 +202,17 @@ case 'stickeraudio': {
                 }
                 resolve(outBuf)
             })
+
+            try {
+                proc.stdin.write(inputBuffer)
+                proc.stdin.end()
+            } catch (writeErr) {
+                terminado = true
+                clearTimeout(timer)
+                reject(writeErr)
+            }
         })
     }
-
-    asegurarTmp()
-    limpiarTmpAntiguos()
 
     try {
         if (!isGroup) return
@@ -256,8 +226,7 @@ case 'stickeraudio': {
             || mainMsg?.documentMessage?.contextInfo
             || {}
 
-        const quotedRaw = ctxInfo?.quotedMessage
-        const quoted = desempaquetarMensaje(quotedRaw)
+        const quoted = desempaquetarMensaje(ctxInfo?.quotedMessage)
 
         const audioData = mainMsg?.audioMessage || quoted?.audioMessage || null
         const imageData = mainMsg?.imageMessage || quoted?.imageMessage || null
@@ -300,7 +269,14 @@ case 'stickeraudio': {
         if (isAudio) {
             const audioMsgObj = mainMsg?.audioMessage
                 ? { key: msg.key, message: { audioMessage: audioData } }
-                : { key: { remoteJid: from, id: ctxInfo?.stanzaId || msg.key.id, participant: ctxInfo?.participant }, message: { audioMessage: audioData } }
+                : {
+                    key: {
+                        remoteJid: from,
+                        id: ctxInfo?.stanzaId || msg.key.id,
+                        ...(ctxInfo?.participant ? { participant: ctxInfo.participant } : {})
+                    },
+                    message: { audioMessage: audioData }
+                }
             rawAudioBuffer = await downloadMediaMessage(audioMsgObj, 'buffer', {}, dlOpts)
             duracionSeg = Math.max(
                 1,
@@ -371,12 +347,7 @@ case 'stickeraudio': {
             return reply(`🔊 *Responde a un video que tenga audio o a un audio para crear el* \`Sticker con audio\``)
         }
 
-        const idTmp = `${Date.now()}_${cryptoMod.randomBytes(3).toString('hex')}`
-        const inPath = join(tmpDir, `sa_in_${idTmp}.bin`)
-        archivosCreados.push(inPath)
-        fs.writeFileSync(inPath, rawAudioBuffer)
-
-        const opusBuffer = await extraerAudioOpusBuffer(inPath, duracionSeg)
+        const opusBuffer = await extraerAudioOpusMemoria(rawAudioBuffer, duracionSeg)
 
         parchearProtoAudioSticker()
 
@@ -439,9 +410,6 @@ case 'stickeraudio': {
         })
     } catch (e) {
         reply(`🪵 Error: ${e.message}`)
-    } finally {
-        limpiarArchivosTurno()
-        limpiarTmpAntiguos()
     }
     break
 }
