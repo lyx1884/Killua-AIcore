@@ -1,5 +1,5 @@
 
-case 'descargar': {
+case 'desco': {
     const desc = 'Buscar videos de YouTube';
 
     if (!q) return reply('🌾 *Ingresa el nombre del video o canción.*\n\nEjemplo: .descargar luli vs alfa fede');
