@@ -13,8 +13,6 @@ case 'stickeraudio': {
         prepareWAMessageMedia,
         generateWAMessageFromContent
     } = baileys
-    const stickerPkg = await import('wa-sticker-formatter')
-    const { Sticker, StickerTypes } = stickerPkg
     const { spawn } = await import('child_process')
     const cryptoMod = await import('crypto')
     const pinoMod = await import('pino')
@@ -22,7 +20,8 @@ case 'stickeraudio': {
 
     global.__audioStickerPatched = global.__audioStickerPatched || false
 
-    const MAX_DURACION_SEG = 20
+    const MAX_DURACION_SEG = 12
+    const MIN_DURACION_SEG = 10
 
     const reaccionar = async (emoji) => {
         try { await conn.sendMessage(from, { react: { text: emoji, key: msg.key } }) } catch {}
@@ -160,6 +159,126 @@ case 'stickeraudio': {
         global.__audioStickerPatched = true
     }
 
+    const convertirStickerVideoRapido = (inputBuffer) => {
+        return new Promise((resolve, reject) => {
+            const proc = spawn('ffmpeg', [
+                '-hide_banner',
+                '-loglevel', 'error',
+                '-i', 'pipe:0',
+                '-t', String(MAX_DURACION_SEG),
+                '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,format=rgba',
+                '-c:v', 'libwebp',
+                '-preset', 'ultrafast',
+                '-quality', '85',
+                '-compression_level', '0',
+                '-loop', '0',
+                '-an',
+                '-f', 'webp',
+                'pipe:1'
+            ], { stdio: ['pipe', 'pipe', 'pipe'] })
+
+            const chunks = []
+            const errChunks = []
+            let terminado = false
+
+            const timer = setTimeout(() => {
+                if (!terminado) {
+                    try { proc.kill('SIGKILL') } catch {}
+                    reject(new Error('ffmpeg timeout sticker'))
+                }
+            }, 20000)
+
+            proc.stdout.on('data', (d) => chunks.push(d))
+            proc.stderr.on('data', (d) => errChunks.push(d))
+            proc.stdin.on('error', () => {})
+            proc.on('error', (e) => {
+                terminado = true
+                clearTimeout(timer)
+                reject(e.code === 'ENOENT' ? new Error('ffmpeg no instalado') : e)
+            })
+            proc.on('close', (code) => {
+                terminado = true
+                clearTimeout(timer)
+                if (code !== 0) {
+                    const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
+                    return reject(new Error(`sticker inválido: ${errTxt}`))
+                }
+                const outBuf = Buffer.concat(chunks)
+                if (outBuf.length < 200) {
+                    return reject(new Error('sticker vacío'))
+                }
+                resolve(outBuf)
+            })
+
+            try {
+                proc.stdin.write(inputBuffer)
+                proc.stdin.end()
+            } catch (writeErr) {
+                terminado = true
+                clearTimeout(timer)
+                reject(writeErr)
+            }
+        })
+    }
+
+    const convertirStickerImagenRapido = (inputBuffer) => {
+        return new Promise((resolve, reject) => {
+            const proc = spawn('ffmpeg', [
+                '-hide_banner',
+                '-loglevel', 'error',
+                '-i', 'pipe:0',
+                '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,format=rgba',
+                '-c:v', 'libwebp',
+                '-quality', '90',
+                '-compression_level', '0',
+                '-f', 'webp',
+                'pipe:1'
+            ], { stdio: ['pipe', 'pipe', 'pipe'] })
+
+            const chunks = []
+            const errChunks = []
+            let terminado = false
+
+            const timer = setTimeout(() => {
+                if (!terminado) {
+                    try { proc.kill('SIGKILL') } catch {}
+                    reject(new Error('ffmpeg timeout sticker'))
+                }
+            }, 10000)
+
+            proc.stdout.on('data', (d) => chunks.push(d))
+            proc.stderr.on('data', (d) => errChunks.push(d))
+            proc.stdin.on('error', () => {})
+            proc.on('error', (e) => {
+                terminado = true
+                clearTimeout(timer)
+                reject(e.code === 'ENOENT' ? new Error('ffmpeg no instalado') : e)
+            })
+            proc.on('close', (code) => {
+                terminado = true
+                clearTimeout(timer)
+                if (code !== 0) {
+                    const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
+                    return reject(new Error(`sticker inválido: ${errTxt}`))
+                }
+                const outBuf = Buffer.concat(chunks)
+                if (outBuf.length < 200) {
+                    return reject(new Error('sticker vacío'))
+                }
+                resolve(outBuf)
+            })
+
+            try {
+                proc.stdin.write(inputBuffer)
+                proc.stdin.end()
+            } catch (writeErr) {
+                terminado = true
+                clearTimeout(timer)
+                reject(writeErr)
+            }
+        })
+    }
+
     const extraerAudioOpusMemoria = (inputBuffer, duracion = MAX_DURACION_SEG) => {
         return new Promise((resolve, reject) => {
             const proc = spawn('ffmpeg', [
@@ -170,8 +289,8 @@ case 'stickeraudio': {
                 '-t', String(duracion),
                 '-c:a', 'libopus',
                 '-application', 'voip',
-                '-b:a', '32k',
-                '-vbr', 'on',
+                '-b:a', '24k',
+                '-vbr', 'off',
                 '-compression_level', '0',
                 '-ac', '1',
                 '-ar', '48000',
@@ -188,9 +307,9 @@ case 'stickeraudio': {
             const timer = setTimeout(() => {
                 if (!terminado) {
                     try { proc.kill('SIGKILL') } catch {}
-                    reject(new Error('ffmpeg timeout al extraer audio'))
+                    reject(new Error('ffmpeg timeout audio'))
                 }
-            }, 15000)
+            }, 10000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
@@ -259,9 +378,13 @@ case 'stickeraudio': {
 
         if (isVideo) {
             const duration = Number(videoData?.seconds || 0)
-            if (duration > 20) {
+            if (duration < MIN_DURACION_SEG) {
                 await reaccionar('✖️')
-                return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _20 segundos_.`)
+                return reply(`⚠️ *El video es demasiado corto. Debe durar entre* _${MIN_DURACION_SEG} y ${MAX_DURACION_SEG} segundos_.`)
+            }
+            if (duration > MAX_DURACION_SEG + 3) {
+                await reaccionar('✖️')
+                return reply(`⚠️ *El video es demasiado largo. Debe durar entre* _${MIN_DURACION_SEG} y ${MAX_DURACION_SEG} segundos_.`)
             }
         }
 
@@ -280,7 +403,7 @@ case 'stickeraudio': {
         }
 
         let rawAudioBuffer = null
-        let duracionSeg = 5
+        let duracionSeg = MAX_DURACION_SEG
 
         if (isAudio) {
             const audioMsgObj = mainMsg?.audioMessage
@@ -296,7 +419,7 @@ case 'stickeraudio': {
             rawAudioBuffer = await downloadMediaMessage(audioMsgObj, 'buffer', {}, dlOpts)
             duracionSeg = Math.max(
                 1,
-                Math.min(MAX_DURACION_SEG, Number(audioData?.seconds || 5))
+                Math.min(MAX_DURACION_SEG, Number(audioData?.seconds || MAX_DURACION_SEG))
             )
         }
 
@@ -329,34 +452,24 @@ case 'stickeraudio': {
             if (!rawAudioBuffer && isVideo) {
                 rawAudioBuffer = baseBuffer
                 duracionSeg = Math.max(
-                    1,
-                    Math.min(MAX_DURACION_SEG, Number(videoData?.seconds || 5))
+                    MIN_DURACION_SEG,
+                    Math.min(MAX_DURACION_SEG, Number(videoData?.seconds || MAX_DURACION_SEG))
                 )
             }
 
-            const sticker = new Sticker(baseBuffer, {
-                pack: userPack,
-                author: userAuthor,
-                type: StickerTypes.FULL,
-                categories: ['🔊'],
-                quality: isVideo ? 10 : 30,
-                background: 'transparent'
-            })
-            stickerBuffer = await sticker.toBuffer()
+            if (isVideo) {
+                stickerBuffer = await convertirStickerVideoRapido(baseBuffer)
+            } else if (isImage) {
+                stickerBuffer = await convertirStickerImagenRapido(baseBuffer)
+            } else {
+                stickerBuffer = baseBuffer
+            }
         } else {
             const pixelPng = Buffer.from(
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
                 'base64'
             )
-            const sticker = new Sticker(pixelPng, {
-                pack: userPack,
-                author: userAuthor,
-                type: StickerTypes.FULL,
-                categories: ['🔊'],
-                quality: 30,
-                background: 'transparent'
-            })
-            stickerBuffer = await sticker.toBuffer()
+            stickerBuffer = await convertirStickerImagenRapido(pixelPng)
         }
 
         if (!rawAudioBuffer) {
