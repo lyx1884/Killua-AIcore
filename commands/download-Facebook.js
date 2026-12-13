@@ -19,16 +19,48 @@ case 'fbk': {
             console.log('--- RESPUESTA DE SYLPHYY (FACEBOOK) ---')
             console.log(JSON.stringify(data, null, 2))
 
-            if (Array.isArray(data?.resultados) && data.resultados.length) {
-                resultados = data.resultados
-            } else if (Array.isArray(data?.result) && data.result.length) {
-                resultados = data.result
-            } else if (Array.isArray(data?.data) && data.data.length) {
-                resultados = data.data
-            } else if (data?.result?.dl || data?.dl) {
+            const posiblesResultados = [
+                data?.resultados,
+                data?.result,
+                data?.data,
+                data?.links,
+                data?.medias
+            ]
+
+            for (const posibles of posiblesResultados) {
+                if (Array.isArray(posibles)) {
+                    resultados = posibles
+                } else if (posibles && typeof posibles === 'object') {
+                    if (posibles.url || posibles.dl) {
+                        resultados = [{
+                            ...posibles,
+                            url: posibles.url || posibles.dl,
+                            quality: posibles.quality || posibles.label || data?.quality || 'HD'
+                        }]
+                    } else {
+                        resultados = Object.entries(posibles).flatMap(([quality, value]) => {
+                            if (typeof value === 'string' && /^https?:\/\//i.test(value)) {
+                                return [{ url: value, quality }]
+                            }
+                            if (value && typeof value === 'object') {
+                                return [{
+                                    ...value,
+                                    url: value.url || value.dl,
+                                    quality: value.quality || value.label || quality
+                                }]
+                            }
+                            return []
+                        })
+                    }
+                }
+
+                if (resultados.length) break
+            }
+
+            if (resultados.length === 0 && /^https?:\/\//i.test(data?.url || data?.dl || '')) {
                 resultados = [{
-                    url: data?.result?.dl || data?.dl,
-                    quality: data?.result?.quality || data?.quality || 'HD'
+                    url: data.url || data.dl,
+                    quality: data.quality || 'HD'
                 }]
             }
         } catch (e) {
@@ -36,19 +68,19 @@ case 'fbk': {
         }
 
         if (resultados.length === 0) {
-            return reply('> ✐ No se pudo obtener el video. Verifica que el enlace sea correcto.')
+            return reply('> ✐ No se pudo obtener el video. Revisa la consola del bot para ver qué respondió la API.')
         }
 
         // Buscar la mejor calidad
         let mejorUrl = null
         let mejorCalidad = ''
 
-        const prioridad = ['HD', '1080p', '720p', '1620p', '808p', 'SD', '360p']
+        const prioridad = ['HD', '1080p', '720p', '1620p', '808p', 'SD', '360p', 'video']
 
         for (const calidadBuscada of prioridad) {
             const encontrado = resultados.find(item =>
                 typeof item?.quality === 'string' && item.quality.toLowerCase().includes(calidadBuscada.toLowerCase()) &&
-                item.url && item.url !== '/'
+                typeof item.url === 'string' && /^https?:\/\//i.test(item.url)
             )
             if (encontrado) {
                 mejorUrl = encontrado.url
@@ -58,7 +90,9 @@ case 'fbk': {
         }
 
         if (!mejorUrl) {
-            const primerValido = resultados.find(item => item?.url && item.url !== '/')
+            const primerValido = resultados.find(item =>
+                typeof item?.url === 'string' && /^https?:\/\//i.test(item.url)
+            )
             if (primerValido) {
                 mejorUrl = primerValido.url
                 mejorCalidad = primerValido.quality || primerValido.label || 'Desconocida'
@@ -66,7 +100,7 @@ case 'fbk': {
         }
 
         if (!mejorUrl) {
-            return reply('> ✐ No se encontraron enlaces de video válidos.')
+            return reply('> ✐ No se encontraron enlaces de video válidos en la respuesta.')
         }
 
         const caption = `*┏━━━━❏*
