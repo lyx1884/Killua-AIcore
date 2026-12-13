@@ -12,7 +12,7 @@ case 'insta': {
     const { Readable } = await import('stream')
 
     const pareceHtmlOJson = (buf) => {
-        if (!buf || !buf.length) return true
+        if (!buf || !Buffer.isBuffer(buf) || buf.length === 0) return true
         const head = buf.subarray(0, 64).toString('utf8').trim().toLowerCase()
         return (
             head.startsWith('<!doctype') ||
@@ -25,6 +25,10 @@ case 'insta': {
 
     const convertirVideoMp4Memoria = (inputBuffer, conAudio = true) => {
         return new Promise((resolve, reject) => {
+            if (!inputBuffer || !Buffer.isBuffer(inputBuffer) || inputBuffer.length === 0) {
+                return reject(new Error('Buffer de entrada vacío'))
+            }
+
             const args = [
                 '-hide_banner',
                 '-loglevel', 'error',
@@ -82,7 +86,7 @@ case 'insta': {
                 terminado = true
                 clearTimeout(timer)
                 if (code !== 0) {
-                    const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
+                    const errTxt = Buffer.concat(errChunks).toString('utf8').slice(0, 250)
                     return reject(new Error(errTxt || `ffmpeg exit ${code}`))
                 }
                 const out = Buffer.concat(chunks)
@@ -110,17 +114,17 @@ case 'insta': {
     try {
         const apiUrl = `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
         const res = await axios.get(apiUrl, { timeout: 30000 })
-        const data = res.data
+        const data = res?.data
 
         let mediaUrls = []
-        let seenUrls = new Set()
+        const seenUrls = new Set()
 
         const arrayMedios = data?.data || data?.result || data?.resultados || data?.medias
 
         if (Array.isArray(arrayMedios)) {
             for (const item of arrayMedios) {
                 const url = typeof item === 'string' ? item : (item?.url || item?.dl || item?.link)
-                if (url && !seenUrls.has(url)) {
+                if (url && typeof url === 'string' && !seenUrls.has(url)) {
                     seenUrls.add(url)
                     mediaUrls.push(url)
                 }
@@ -151,6 +155,10 @@ case 'insta': {
             }
         })
 
+        if (!rawRes?.data) {
+            throw new Error('No se recibieron datos al descargar el video')
+        }
+
         const rawBuffer = Buffer.from(rawRes.data)
         console.log(`[insta] descargado=${rawBuffer.length} bytes (${Math.round(rawBuffer.length / 1024)} KB) | content-type=${rawRes.headers?.['content-type'] || 'desconocido'}`)
 
@@ -162,13 +170,17 @@ case 'insta': {
         try {
             videoBuffer = await convertirVideoMp4Memoria(rawBuffer, true)
         } catch (errConAudio) {
-            console.log('[insta] reintento sin audio:', errConAudio.message)
+            console.log('[insta] reintento sin audio:', errConAudio?.message || errConAudio)
             try {
                 videoBuffer = await convertirVideoMp4Memoria(rawBuffer, false)
             } catch (errSinAudio) {
-                console.log('[insta] usando buffer original:', errSinAudio.message)
+                console.log('[insta] usando buffer original:', errSinAudio?.message || errSinAudio)
                 videoBuffer = rawBuffer
             }
+        }
+
+        if (!videoBuffer || !Buffer.isBuffer(videoBuffer) || !videoBuffer.length) {
+            throw new Error('No se pudo preparar el video para enviar')
         }
 
         console.log(`[insta] enviado=${videoBuffer.length} bytes (${Math.round(videoBuffer.length / 1024)} KB)`)
@@ -183,8 +195,8 @@ case 'insta': {
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
     } catch (e) {
-        console.error('Error en insta:', e?.response?.status, e?.response?.data || e.message)
-        reply(`> ✐ Error: ${e.message}`)
+        console.error('Error en insta:', e?.response?.status, e?.response?.data || e?.message || e)
+        reply(`> ✐ Error: ${e?.message || 'Error desconocido'}`)
         await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
     }
     break
