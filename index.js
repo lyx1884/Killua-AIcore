@@ -1,3 +1,5 @@
+process.env.TMPDIR = './temp'
+
 /*
  # ------------√ ×------------
     # Creador del código :: EvoCore.js (leoDev)
@@ -183,6 +185,18 @@ const execPromise = promisify(exec)
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+// 🔥 LIMPIAR Y RECREAR CARPETA TEMP AL ARRANCAR (evita límites de temporales)
+const tempDirPath = join(__dirname, 'temp')
+if (existsSync(tempDirPath)) {
+    try {
+        rmSync(tempDirPath, { recursive: true, force: true })
+        console.log(chalk.cyan('🧹 Carpeta temp eliminada y recreada correctamente'))
+    } catch (e) {
+        console.log(chalk.red('⚠️ Error borrando carpeta temp:', e.message))
+    }
+}
+mkdirSync(tempDirPath, { recursive: true })
+
 const loadPlugins = (directory) => {
     try {
         const files = readdirSync(directory, { recursive: true })
@@ -205,17 +219,35 @@ watch(commandsDir, { recursive: true }, (event, filename) => {
     }
 })
 
+// 🔥 LIMPIEZA MEJORADA DE TEMPORALES (temp + tmp)
 const cleanTmp = () => {
-    const tempDir = join(__dirname, 'tmp')
-    if (!existsSync(tempDir)) return mkdirSync(tempDir)
-    fs.readdir(tempDir, (err, files) => {
-        if (err) return
-        files.forEach(file => {
-            const path = join(tempDir, file)
-            if (Date.now() - fs.statSync(path).mtimeMs > 300000) unlinkSync(path)
-        })
+    const dirsToClean = [
+        join(__dirname, 'temp'),
+        join(__dirname, 'tmp')
+    ]
+
+    dirsToClean.forEach(tempDir => {
+        if (!existsSync(tempDir)) {
+            mkdirSync(tempDir, { recursive: true })
+            return
+        }
+        try {
+            const files = readdirSync(tempDir)
+            files.forEach(file => {
+                const path = join(tempDir, file)
+                try {
+                    const stat = statSync(path)
+                    if (Date.now() - stat.mtimeMs > 300000) {
+                        rmSync(path, { recursive: true, force: true })
+                    }
+                } catch (e) {}
+            })
+        } catch (e) {}
     })
 }
+
+// Ejecutar limpieza automática cada 5 minutos
+setInterval(cleanTmp, 5 * 60 * 1000)
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
 const question = (text) => new Promise((resolve) => rl.question(text, resolve))
@@ -275,23 +307,23 @@ if (isGroup && msg.message) {
     const isCall = msg.message.callLogMessage || 
                    msg.message.callLog || 
                    (msg.message.protocolMessage && msg.message.protocolMessage.type === 13)
-    
+
     if (isCall) {
         // Verificar si anti-call está activado en este grupo
         const antiCallEnabled = global.db.data.chats[from]?.antiCall || false
-        
+
         const caller = sender
         const callerNumber = caller.split('@')[0]
-        
+
         // Verificar si quien llama es admin
         const { isUserAdmin } = await checkAdmin(conn, from, caller)
-        
+
         if (!isUserAdmin) {
             // Borrar el registro de llamada
             try {
                 await conn.sendMessage(from, { delete: msg.key })
             } catch (e) {}
-            
+
             // Si está activado, expulsar
             if (antiCallEnabled) {
                 await conn.groupParticipantsUpdate(from, [caller], 'remove')
