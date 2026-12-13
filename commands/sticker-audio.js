@@ -4,7 +4,13 @@ case 'stickeraudio': {
     const desc = 'Crea stickers con audio'
 
     const baileys = await import('@whiskeysockets/baileys')
-    const { downloadMediaMessage, proto, prepareWAMessageMedia, generateWAMessageFromContent } = baileys
+    const {
+        downloadMediaMessage,
+        normalizeMessageContent,
+        proto,
+        prepareWAMessageMedia,
+        generateWAMessageFromContent
+    } = baileys
     const stickerPkg = await import('wa-sticker-formatter')
     const { Sticker, StickerTypes } = stickerPkg
     const { spawn } = await import('child_process')
@@ -50,6 +56,31 @@ case 'stickeraudio': {
                 if (ruta && fs.existsSync(ruta)) fs.unlinkSync(ruta)
             } catch {}
         }
+    }
+
+    const desempaquetarMensaje = (rawMsg) => {
+        if (!rawMsg || typeof rawMsg !== 'object') return null
+        let cur = normalizeMessageContent(rawMsg) || rawMsg
+        const wrappers = [
+            'ephemeralMessage',
+            'viewOnceMessage',
+            'viewOnceMessageV2',
+            'viewOnceMessageV2Extension',
+            'documentWithCaptionMessage',
+            'associatedChildMessage'
+        ]
+        for (let i = 0; i < 4; i++) {
+            let unwrapped = false
+            for (const w of wrappers) {
+                if (cur?.[w]?.message) {
+                    cur = normalizeMessageContent(cur[w].message) || cur[w].message
+                    unwrapped = true
+                    break
+                }
+            }
+            if (!unwrapped) break
+        }
+        return cur
     }
 
     const parchearProtoAudioSticker = () => {
@@ -216,18 +247,34 @@ case 'stickeraudio': {
     try {
         if (!isGroup) return
 
-        const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage
-        const isAudio = msg.message?.audioMessage || quoted?.audioMessage
-        const isImage = msg.message?.imageMessage || quoted?.imageMessage
-        const isVideo = msg.message?.videoMessage || quoted?.videoMessage
-        const isSticker = msg.message?.stickerMessage || quoted?.stickerMessage
+        const mainMsg = desempaquetarMensaje(msg.message) || {}
+        const ctxInfo = mainMsg?.extendedTextMessage?.contextInfo
+            || mainMsg?.imageMessage?.contextInfo
+            || mainMsg?.videoMessage?.contextInfo
+            || mainMsg?.audioMessage?.contextInfo
+            || mainMsg?.stickerMessage?.contextInfo
+            || mainMsg?.documentMessage?.contextInfo
+            || {}
+
+        const quotedRaw = ctxInfo?.quotedMessage
+        const quoted = desempaquetarMensaje(quotedRaw)
+
+        const audioData = mainMsg?.audioMessage || quoted?.audioMessage || null
+        const imageData = mainMsg?.imageMessage || quoted?.imageMessage || null
+        const videoData = mainMsg?.videoMessage || quoted?.videoMessage || null
+        const stickerData = mainMsg?.stickerMessage || quoted?.stickerMessage || null
+
+        const isAudio = Boolean(audioData)
+        const isImage = Boolean(imageData)
+        const isVideo = Boolean(videoData)
+        const isSticker = Boolean(stickerData)
 
         if (!isAudio && !isVideo && !isImage && !isSticker) {
             return reply(`🔊 *Responde a un video con audio o a un audio con* \`${usedPrefix}sa\``)
         }
 
         if (isVideo) {
-            const duration = msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds
+            const duration = Number(videoData?.seconds || 0)
             if (duration > 15) {
                 return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
             }
@@ -251,13 +298,13 @@ case 'stickeraudio': {
         let duracionSeg = 5
 
         if (isAudio) {
-            const audioMsgObj = msg.message?.audioMessage
-                ? msg
-                : { message: { audioMessage: quoted.audioMessage } }
+            const audioMsgObj = mainMsg?.audioMessage
+                ? { key: msg.key, message: { audioMessage: audioData } }
+                : { key: { remoteJid: from, id: ctxInfo?.stanzaId || msg.key.id, participant: ctxInfo?.participant }, message: { audioMessage: audioData } }
             rawAudioBuffer = await downloadMediaMessage(audioMsgObj, 'buffer', {}, dlOpts)
             duracionSeg = Math.max(
                 1,
-                Math.min(MAX_DURACION_SEG, Number(msg.message?.audioMessage?.seconds || quoted?.audioMessage?.seconds || 5))
+                Math.min(MAX_DURACION_SEG, Number(audioData?.seconds || 5))
             )
         }
 
@@ -267,14 +314,22 @@ case 'stickeraudio': {
         if (isImage || isVideo || isSticker) {
             esAnimado = Boolean(isVideo)
 
-            const mediaMsgObj = (msg.message?.imageMessage || msg.message?.videoMessage || msg.message?.stickerMessage)
-                ? msg
+            const fromMain = Boolean(mainMsg?.imageMessage || mainMsg?.videoMessage || mainMsg?.stickerMessage)
+            const mediaPayload = isImage
+                ? { imageMessage: imageData }
+                : isVideo
+                    ? { videoMessage: videoData }
+                    : { stickerMessage: stickerData }
+
+            const mediaMsgObj = fromMain
+                ? { key: msg.key, message: mediaPayload }
                 : {
-                    message: isImage
-                        ? { imageMessage: quoted.imageMessage }
-                        : isVideo
-                            ? { videoMessage: quoted.videoMessage }
-                            : { stickerMessage: quoted.stickerMessage }
+                    key: {
+                        remoteJid: from,
+                        id: ctxInfo?.stanzaId || msg.key.id,
+                        ...(ctxInfo?.participant ? { participant: ctxInfo.participant } : {})
+                    },
+                    message: mediaPayload
                 }
 
             const baseBuffer = await downloadMediaMessage(mediaMsgObj, 'buffer', {}, dlOpts)
@@ -283,7 +338,7 @@ case 'stickeraudio': {
                 rawAudioBuffer = baseBuffer
                 duracionSeg = Math.max(
                     1,
-                    Math.min(MAX_DURACION_SEG, Number(msg.message?.videoMessage?.seconds || quoted?.videoMessage?.seconds || 5))
+                    Math.min(MAX_DURACION_SEG, Number(videoData?.seconds || 5))
                 )
             }
 
