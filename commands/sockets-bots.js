@@ -29,7 +29,7 @@ case 'bots': {
         const number = v.user?.id?.split(':')[0] || 'desconocido'
         const tiempo = v.uptime ? convertirMs(Date.now() - v.uptime) : 'En línea'
         const prefijo = v.prefix || '#'
-        const estado = v.globalStopped ? 'DETENIDO' : (v.stopped ? ' PAUSADO' : 'ACTIVO')
+        const estado = v.globalStopped ? 'DETENIDO' : (v.stopped ? ' PAUSADO' : 'ONLINE ✅')
         return ` *[ ${i + 1} ]* wa.me/${number}
 ┃    ${tiempo}
 ┃    *Prefijo*: ${prefijo}
