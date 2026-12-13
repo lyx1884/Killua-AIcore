@@ -31,17 +31,15 @@ case 'bots': {
         const prefijo = v.prefix || '#'
         const estado = v.globalStopped ? 'DETENIDO' : (v.stopped ? ' PAUSADO' : 'ONLINE ✅')
         return ` *[ ${i + 1} ]* wa.me/${number}
-┃    ${tiempo}
+┃    *Tiempo*: ${tiempo}
 ┃    *Prefijo*: ${prefijo}
 ┃    *Estado*: \`${estado}\``
     }).join('\n');
 
-    const responseMessage = `┏━━━━[ \`LISTA DE SUB-ACTV\`
-┃
-┃ \`SUB-ACTV\`: ${activeConns.length}
+    const responseMessage = `┏━━━[ \`LISTA DE SUB-ACTV\`
 ┃
 ┃${message}
-┗━━━━❏`
+┗━━━❏`
 
     await conn.sendMessage(from, { text: responseMessage }, { quoted: msg })
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
