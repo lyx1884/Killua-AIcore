@@ -1,27 +1,67 @@
-const API = 'https://youtube-pearl-pi.vercel.app/api/search';
 
-let handler = async (m, { conn, text }) => {
-  const query = text?.trim();
-  if (!query) return m.reply('Escribe qué video buscas.\n\nEjemplo: .descargar luli vs alfa fede');
-  await m.reply('🔎 Buscando el primer resultado en YouTube...');
-  try {
-    const url = `${API}?${new URLSearchParams({ q: query, maxResults: '1' })}`;
-    const response = await fetch(url);
-    const data = await response.json();
-    if (!response.ok) return m.reply(`❌ ${data.error || 'No se pudo realizar la búsqueda.'}`);
-    const video = data.items?.[0];
-    if (!video?.id?.videoId) return m.reply('❌ No encontré resultados para esa búsqueda.');
-    const snippet = video.snippet || {}, id = video.id.videoId;
-    const thumbnail = snippet.thumbnails?.high?.url || snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-    const videoUrl = `https://www.youtube.com/watch?v=${id}`;
-    const caption = ['🎵 *PRIMER RESULTADO DE YOUTUBE*', '', `📌 *Título:* ${snippet.title || 'Sin título'}`, `👤 *Canal:* ${snippet.channelTitle || 'Desconocido'}`, `🔗 *Enlace:* ${videoUrl}`].join('\n');
-    await conn.sendMessage(m.chat, { image: { url: thumbnail }, caption }, { quoted: m });
-  } catch (error) {
-    console.error('[DESCARGAR YOUTUBE]', error);
-    await m.reply('❌ Error conectando con el buscador. Inténtalo más tarde.');
-  }
-};
-handler.help = ['desco <nombre del video>'];
-handler.tags = ['descargas'];
-handler.command = ['desco'];
-export default handler;
+case 'descargar': {
+    const desc = 'Buscar videos de YouTube';
+
+    if (!q) return reply('🌾 *Ingresa el nombre del video o canción.*\n\nEjemplo: .descargar luli vs alfa fede');
+
+    try {
+        await conn.sendMessage(from, {
+            react: { text: '🔎', key: msg.key }
+        });
+
+        const api = 'https://youtube-pearl-pi.vercel.app/api/search';
+
+        const response = await axios.get(api, {
+            params: {
+                q: q,
+                maxResults: 1
+            },
+            timeout: 30000
+        });
+
+        const video = response.data?.items?.[0];
+
+        if (!video || !video.id?.videoId) {
+            return reply(' *No se encontraron resultados en YouTube.*');
+        }
+
+        const v = video.snippet;
+        const videoId = video.id.videoId;
+
+        const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+        const thumbnail =
+            v.thumbnails?.high?.url ||
+            v.thumbnails?.medium?.url ||
+            v.thumbnails?.default?.url;
+
+        const encabezado = `*┏━━━━❏*
+┃ 🎵 \`Título:\` *${v.title}*
+┃ 👤 \`Canal:\` *${v.channelTitle}*
+┃ 🆔 \`ID:\` *${videoId}*
+┃ 🔗 \`Enlace:\` ${videoUrl}
+*┗━━❏*
+
+> ✨ Resultado encontrado mediante YouTube Data API`;
+
+        await conn.sendMessage(from, {
+            image: { url: thumbnail },
+            caption: encabezado
+        }, { quoted: msg });
+
+        await conn.sendMessage(from, {
+            react: { text: '✅', key: msg.key }
+        });
+
+    } catch (e) {
+        console.error('Error en descargar:', e);
+
+        reply(`❌ *Error al buscar en YouTube:*\n${e.response?.data?.error || e.message}`);
+
+        await conn.sendMessage(from, {
+            react: { text: '❌', key: msg.key }
+        });
+    }
+
+    break;
+}
