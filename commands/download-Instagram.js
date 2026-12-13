@@ -1,3 +1,4 @@
+
 // category: descargas
 case 'insta': {
     const desc = 'Descargar contenido de Instagram'
@@ -9,19 +10,30 @@ case 'insta': {
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
     const { spawn } = await import('child_process')
+    const { Readable } = await import('stream')
 
     const convertirVideoMp4Memoria = (inputBuffer, conAudio = true) => {
         return new Promise((resolve, reject) => {
             const args = [
                 '-hide_banner',
                 '-loglevel', 'error',
+                '-fflags', '+genpts',
                 '-i', 'pipe:0',
+                '-map', '0:v:0'
+            ]
+
+            if (conAudio) {
+                args.push('-map', '0:a:0?')
+            }
+
+            args.push(
                 '-c:v', 'libx264',
-                '-preset', 'ultrafast',
+                '-preset', 'veryfast',
                 '-crf', '24',
                 '-pix_fmt', 'yuv420p',
-                '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
-            ]
+                '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+                '-movflags', 'frag_keyframe+empty_moov+default_base_moof'
+            )
 
             if (conAudio) {
                 args.push('-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100')
@@ -29,7 +41,7 @@ case 'insta': {
                 args.push('-an')
             }
 
-            args.push('-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1')
+            args.push('-f', 'mp4', 'pipe:1')
 
             const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'pipe', 'pipe'] })
             const chunks = []
@@ -42,11 +54,10 @@ case 'insta': {
                     try { proc.kill('SIGKILL') } catch {}
                     reject(new Error('ffmpeg timeout al convertir video'))
                 }
-            }, 45000)
+            }, 60000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
-            proc.stdin.on('error', () => {})
 
             proc.on('error', (e) => {
                 if (terminado) return
@@ -68,16 +79,19 @@ case 'insta': {
                 resolve(out)
             })
 
-            try {
-                proc.stdin.write(inputBuffer)
-                proc.stdin.end()
-            } catch (writeErr) {
+            proc.stdin.on('error', () => {})
+
+            // Escribir respetando backpressure para no truncar videos grandes
+            const sourceStream = Readable.from(inputBuffer)
+            sourceStream.on('error', (streamErr) => {
                 if (!terminado) {
                     terminado = true
                     clearTimeout(timer)
-                    reject(writeErr)
+                    try { proc.kill('SIGKILL') } catch {}
+                    reject(streamErr)
                 }
-            }
+            })
+            sourceStream.pipe(proc.stdin)
         })
     }
 
@@ -107,7 +121,6 @@ case 'insta': {
 
         if (mediaUrls.length === 0) throw new Error('La API no devolvió un enlace válido')
 
-        // 🔴 SOLO EL PRIMER VIDEO
         const mediaUrl = mediaUrls[0]
 
         const caption = `*┏━━━━❏*
@@ -115,14 +128,18 @@ case 'insta': {
 ┃ \`Pedido por\`: *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
-        // 🔴 FORZAMOS LA DESCARGA DIRECTA (Evita el error de 47 KB)
-        const rawBuffer = await axios.get(mediaUrl, {
+        const rawRes = await axios.get(mediaUrl, {
             responseType: 'arraybuffer',
             timeout: 60000,
+            maxContentLength: Infinity,
+            maxBodyLength: Infinity,
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36'
             }
-        }).then(r => Buffer.from(r.data))
+        })
+
+        const rawBuffer = Buffer.from(rawRes.data)
+        if (!rawBuffer.length) throw new Error('El archivo descargado está vacío')
 
         let videoBuffer = rawBuffer
         try {
