@@ -21,7 +21,7 @@ let handler = async (m, { conn, text }) => {
     await m.reply('❌ Error conectando con el buscador. Inténtalo más tarde.');
   }
 };
-handler.help = ['descargar <nombre del video>'];
-handler.tags = ['search'];
-handler.command = ['desc'];
+handler.help = ['desco <nombre del video>'];
+handler.tags = ['descargas'];
+handler.command = ['desco'];
 export default handler;
