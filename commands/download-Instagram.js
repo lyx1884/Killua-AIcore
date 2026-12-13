@@ -37,32 +37,26 @@ case 'insta': {
         // 🔴 SOLO EL PRIMER VIDEO
         const mediaUrl = mediaUrls[0]
 
-        // 🔴 CAPTION LIMPIO: Solo enlace y pedido por
         const caption = `*┏━━━━❏*
 ┃ \`Enlace\`: *${q}*
 ┃ \`Pedido por\`: *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
-        try {
-            await conn.sendMessage(from, { 
-                video: { url: mediaUrl }, 
-                caption: caption,
-                mentions: [sender],
-                mimetype: 'video/mp4' 
-            }, { quoted: msg })
-        } catch (downloadErr) {
-            const mediaBuffer = await axios.get(mediaUrl, { 
-                responseType: 'arraybuffer', 
-                timeout: 30000 
-            }).then(r => Buffer.from(r.data))
+        // 🔴 FORZAMOS LA DESCARGA DIRECTA (Evita el error de 47 KB)
+        const mediaBuffer = await axios.get(mediaUrl, { 
+            responseType: 'arraybuffer', 
+            timeout: 60000,
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36'
+            }
+        }).then(r => Buffer.from(r.data))
 
-            await conn.sendMessage(from, { 
-                video: mediaBuffer, 
-                caption: caption,
-                mentions: [sender],
-                mimetype: 'video/mp4' 
-            }, { quoted: msg })
-        }
+        await conn.sendMessage(from, { 
+            video: mediaBuffer, 
+            caption: caption,
+            mentions: [sender],
+            mimetype: 'video/mp4' 
+        }, { quoted: msg })
 
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
