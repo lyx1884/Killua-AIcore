@@ -1,67 +1,95 @@
 // category: descargas
 case 'insta': {
     const desc = 'Descargar contenido de Instagram'
-    if (!q) return reply('🌵 Ingresa un enlace de \`Instagram\`')
+    if (!q) return reply('Ingresa un enlace de *Instagram*')
 
     const isUrl = /instagram\.com/i.test(q)
-    if (!isUrl) return reply('🪵 *Ingresa un enlace válido de Instagram*')
+    if (!isUrl) return reply('*Ingresa un enlace válido de Instagram*')
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
     try {
+        // API Sylphyy Instagram
+        const apiUrl = `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
+        const res = await axios.get(apiUrl, { timeout: 30000 })
+        const data = res.data
+
+        console.log('--- RESPUESTA DE SYLPHYY (INSTAGRAM) ---')
+        console.log(JSON.stringify(data, null, 2))
+
         let mediaUrls = []
         let seenUrls = new Set()
 
-        // API stellarwa instagram
-        try {
-            const stellarRes = await axios.get(`https://api.stellarwa.xyz/dl/instagram?url=${encodeURIComponent(q)}&key=${global.apikey}`, { timeout: 15000 })
+        // 1. Buscar los medios (videos/imágenes)
+        const arrayMedios = data?.data || data?.result || data?.resultados || data?.medias
 
-            if (stellarRes.data?.status && stellarRes.data?.data && Array.isArray(stellarRes.data.data)) {
-                for (const item of stellarRes.data.data) {
-                    if (item.url && !seenUrls.has(item.url)) {
-                        seenUrls.add(item.url)
-                        mediaUrls.push({
-                            url: item.url,
-                            thumbnail: item.thumbnail || null
-                        })
-                    }
+        if (Array.isArray(arrayMedios)) {
+            for (const item of arrayMedios) {
+                const url = typeof item === 'string' ? item : (item.url || item.dl || item.link)
+                if (url && !seenUrls.has(url)) {
+                    seenUrls.add(url)
+                    mediaUrls.push({
+                        url: url,
+                        type: item?.type || (url.includes('.mp4') ? 'video' : 'image')
+                    })
                 }
             }
-        } catch (e) {
-            console.log('Error en stellarwa instagram:', e.message)
+        } else if (typeof data?.url === 'string') {
+            mediaUrls.push({ url: data.url, type: data.url.includes('.mp4') ? 'video' : 'image' })
         }
 
         if (mediaUrls.length === 0) {
-            return reply('> ✐ No se pudo obtener el contenido. Asegúrate de que el enlace sea público.')
+            throw new Error('La API no devolvió un enlace de media válido')
         }
+
+        // 2. Extraer datos del post y ESTADÍSTICAS
+        const result = data?.result || data?.data || data
+        const title = result?.title || result?.desc || result?.caption || 'Post de Instagram'
+        const author = result?.author || result?.user || result?.username || 'Desconocido'
+        
+        // Buscador flexible de estadísticas
+        const stats = result?.stats || result?.statistics || data?.stats || {}
+        
+        const formatNumber = (num) => {
+            if (!num || isNaN(num)) return '0'
+            const n = Number(num)
+            if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
+            if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
+            return n.toString()
+        }
+
+        const vistas = stats.plays || stats.views || stats.view_count || stats.play_count || 0
+        const likes = stats.likes || stats.like_count || 0
+        const comentarios = stats.comments || stats.comment_count || 0
 
         for (let i = 0; i < mediaUrls.length; i++) {
             const media = mediaUrls[i]
-            let mediaUrl = media.url
-            const isVideo = mediaUrl.includes('.mp4')
-            const isImage = mediaUrl.includes('.jpg') || mediaUrl.includes('.png') || mediaUrl.includes('.jpeg')
-
+            const isVideo = media.type === 'video'
+            
+            // 3. Caption con diseño unificado y estadísticas
             const caption = `*┏━━━━❏*
-┃ \`Título\`: *Post de Instagram*
+┃ \`Título\`: *${title.substring(0, 50)}${title.length > 50 ? '...' : ''}*
+┃ \`Autor\`: *${author}*
+┃ \`Vistas\`: *${formatNumber(vistas)}*
+┃ \`Likes\`: *${formatNumber(likes)}*
+┃ \`Comentarios\`: *${formatNumber(comentarios)}*
 ┃ \`Tipo\`: *${isVideo ? 'Video/Reel' : 'Imagen'}*
 ┃ \`Elemento\`: *${i + 1}/${mediaUrls.length}*
 ┃ \`Enlace\`: *${q}*
-┃ *_Pedido por_*: @${sender.split('@')[0]}
+┃ \`Pedido por\`: *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
             try {
-                // 🔴 Para videos: enviar directamente por URL (sin descargar buffer)
                 if (isVideo) {
                     await conn.sendMessage(from, { 
-                        video: { url: mediaUrl }, 
+                        video: { url: media.url }, 
                         caption: caption,
                         mentions: [sender],
                         mimetype: 'video/mp4' 
                     }, { quoted: msg })
                 } 
-                else if (isImage) {
-                    // Para imágenes: descargar buffer (son más livianas)
-                    const mediaBuffer = await axios.get(mediaUrl, { 
+                else {
+                    const mediaBuffer = await axios.get(media.url, { 
                         responseType: 'arraybuffer', 
                         timeout: 30000 
                     }).then(r => Buffer.from(r.data))
@@ -74,10 +102,8 @@ case 'insta': {
                 }
             } catch (downloadErr) {
                 console.log(`Error con media ${i + 1}:`, downloadErr.message)
-                
-                // 🔴 Si falla, enviar solo el enlace directo
                 await conn.sendMessage(from, { 
-                    text: `*📎 Media ${i + 1}*\n🔗 ${mediaUrl}` 
+                    text: `*Media ${i + 1}*\n${media.url}` 
                 }, { quoted: msg })
             }
         }
@@ -85,7 +111,7 @@ case 'insta': {
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
     } catch (e) {
-        console.error('Error en insta:', e)
+        console.error('Error en insta:', e?.response?.status, e?.response?.data || e.message)
         reply(`> ✐ Error: ${e.message}`)
         await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
     }
