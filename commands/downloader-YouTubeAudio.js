@@ -1,11 +1,10 @@
 // category: descargas
 case 'play': {
-  const desc = 'Descargar audio de YouTube'
   if (!q) return reply('🌾 *Ingresa el nombre de la canción* `YouTube-Audio`')
 
-  const fs = (await import('node:fs')).default
+  const fs   = (await import('node:fs')).default
   const path = (await import('node:path')).default
-  const os = (await import('node:os')).default
+  const os   = (await import('node:os')).default
   const ffmpeg = (await import('fluent-ffmpeg')).default
 
   let tmpFileIn, tmpFileOut
@@ -13,14 +12,15 @@ case 'play': {
   try {
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
 
+    // 1. Buscar en YouTube
     const search = await yts(q)
     const v = search.videos?.[0]
     if (!v) return reply('*🪴 No se encontraron resultados*')
 
     const videoUrl = v.url
-    const fmtViews = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B'
-                     : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M'
-                     : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n)
+    const fmtViews = n => n >= 1e9 ? (n/1e9).toFixed(1)+'B'
+                     : n >= 1e6 ? (n/1e6).toFixed(1)+'M'
+                     : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : String(n)
 
     const encabezado = `*┏━━━━❏*
 ┃ \`Título\`: *${v.title}*
@@ -33,23 +33,20 @@ case 'play': {
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
     await conn.sendMessage(from, { image: { url: v.thumbnail }, caption: encabezado }, { quoted: msg })
 
-    // 🔴 ÚNICA API: sylphyy
-    const apiUrl = `https://sylphyy.xyz/download/ytdl?mode=mp3&url=${encodeURIComponent(videoUrl)}&apikey=${global.apikey}`
-
+    // 2. Llamar a la API Sylphyy con la key KeyCore directa en la URL
+    const apiUrl = `https://sylphyy.xyz/download/ytdl?mode=mp3&url=${encodeURIComponent(videoUrl)}&apikey=KeyCore`
+    
     const { data } = await axios.get(apiUrl, { timeout: 30000 })
 
-    const downloadUrl = data?.dl
-                     || data?.data?.dl
-                     || data?.url
-                     || data?.data?.url
-                     || data?.result?.url
-                     || data?.link
+    // 3. Extraer el enlace de descarga del JSON
+    const downloadUrl = data?.result?.dl_url
 
-    if (!downloadUrl || typeof downloadUrl !== 'string') {
-      console.log('Respuesta sylphyy:', data)
+    if (!downloadUrl) {
+      console.log('Respuesta de la API:', data)
       throw new Error('La API no devolvió un enlace válido')
     }
 
+    // 4. Descargar el audio
     const audioRes = await axios.get(downloadUrl, {
       responseType: 'arraybuffer',
       timeout: 60000,
@@ -61,8 +58,9 @@ case 'play': {
       return reply('⚠️ El audio supera el límite de 16MB de WhatsApp')
     }
 
-    const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-    tmpFileIn = path.join(os.tmpdir(), `${uid}.mp3`)
+    // 5. Convertir a M4A (AAC) para compatibilidad
+    const uid = `${Date.now()}_${Math.random().toString(36).slice(2,8)}`
+    tmpFileIn  = path.join(os.tmpdir(), `${uid}.mp3`)
     tmpFileOut = path.join(os.tmpdir(), `${uid}.m4a`)
 
     fs.writeFileSync(tmpFileIn, buffer)
@@ -79,6 +77,7 @@ case 'play': {
 
     const finalBuffer = fs.readFileSync(tmpFileOut)
 
+    // 6. Enviar el audio
     await conn.sendMessage(from, {
       audio: finalBuffer,
       mimetype: 'audio/mp4',
@@ -93,7 +92,7 @@ case 'play': {
     await reply(`> ✐ Error al procesar:\n${e.message}`)
     await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
   } finally {
-    try { tmpFileIn && fs.unlinkSync(tmpFileIn) } catch {}
+    try { tmpFileIn  && fs.unlinkSync(tmpFileIn)  } catch {}
     try { tmpFileOut && fs.unlinkSync(tmpFileOut) } catch {}
   }
   break
