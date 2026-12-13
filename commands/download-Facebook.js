@@ -11,22 +11,28 @@ case 'fbk': {
     try {
         let resultados = []
 
-        // API stellarwa facebook
+        // API Sylphyy Facebook
         try {
-            const res = await axios.get(`https://api.stellarwa.xyz/dl/facebook?url=${encodeURIComponent(q)}&key=${global.apikey}`, { timeout: 15000 })
-            if (res.data?.status && res.data?.resultados?.length) {
-                resultados = res.data.resultados
-            }
-        } catch (e) {}
+            const res = await axios.get(`https://sylphyy.xyz/download/facebook?url=${encodeURIComponent(q)}&api_key=${global.apikey}`, { timeout: 30000 })
+            const data = res.data
 
-        // API stellarwa facebookv2
-        if (resultados.length === 0) {
-            try {
-                const res = await axios.get(`https://api.stellarwa.xyz/dl/facebookv2?url=${encodeURIComponent(q)}&key=${global.apikey}`, { timeout: 15000 })
-                if (res.data?.status && res.data?.resultados?.length) {
-                    resultados = res.data.resultados
-                }
-            } catch (e) {}
+            console.log('--- RESPUESTA DE SYLPHYY (FACEBOOK) ---')
+            console.log(JSON.stringify(data, null, 2))
+
+            if (Array.isArray(data?.resultados) && data.resultados.length) {
+                resultados = data.resultados
+            } else if (Array.isArray(data?.result) && data.result.length) {
+                resultados = data.result
+            } else if (Array.isArray(data?.data) && data.data.length) {
+                resultados = data.data
+            } else if (data?.result?.dl || data?.dl) {
+                resultados = [{
+                    url: data?.result?.dl || data?.dl,
+                    quality: data?.result?.quality || data?.quality || 'HD'
+                }]
+            }
+        } catch (e) {
+            console.log('Fallo la conexión con Sylphyy:', e.message)
         }
 
         if (resultados.length === 0) {
@@ -40,7 +46,10 @@ case 'fbk': {
         const prioridad = ['HD', '1080p', '720p', '1620p', '808p', 'SD', '360p']
 
         for (const calidadBuscada of prioridad) {
-            const encontrado = resultados.find(item => item.quality && item.quality.includes(calidadBuscada) && item.url && item.url !== '/')
+            const encontrado = resultados.find(item =>
+                typeof item?.quality === 'string' && item.quality.toLowerCase().includes(calidadBuscada.toLowerCase()) &&
+                item.url && item.url !== '/'
+            )
             if (encontrado) {
                 mejorUrl = encontrado.url
                 mejorCalidad = encontrado.quality
@@ -49,10 +58,10 @@ case 'fbk': {
         }
 
         if (!mejorUrl) {
-            const primerValido = resultados.find(item => item.url && item.url !== '/')
+            const primerValido = resultados.find(item => item?.url && item.url !== '/')
             if (primerValido) {
                 mejorUrl = primerValido.url
-                mejorCalidad = primerValido.quality || 'Desconocida'
+                mejorCalidad = primerValido.quality || primerValido.label || 'Desconocida'
             }
         }
 
@@ -68,7 +77,10 @@ case 'fbk': {
 ┃ *_Pedido por_*: @${sender.split('@')[0]}
 *┗━━━━❏*`
 
-        const videoBuffer = await axios.get(mejorUrl, { responseType: 'arraybuffer' }).then(r => Buffer.from(r.data))
+        const videoBuffer = await axios.get(mejorUrl, {
+            responseType: 'arraybuffer',
+            timeout: 60000
+        }).then(r => Buffer.from(r.data))
 
         await conn.sendMessage(from, { 
             video: videoBuffer, 
@@ -80,7 +92,7 @@ case 'fbk': {
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
     } catch (e) {
-        console.error('Error en fbk:', e)
+        console.error('Error en fbk:', e?.response?.status, e?.response?.data || e.message)
         reply(`> ✐ Error: ${e.message}`)
         await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
     }
