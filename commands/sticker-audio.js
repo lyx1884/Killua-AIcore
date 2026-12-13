@@ -1,8 +1,9 @@
-
 // category: utilidades
 case 'sa':
 case 'stickeraudio': {
     const desc = 'Crea stickers con audio'
+
+    try { await conn.sendMessage(from, { react: { text: '🕑', key: msg.key } }) } catch {}
 
     const baileys = await import('@whiskeysockets/baileys')
     const {
@@ -19,7 +20,13 @@ case 'stickeraudio': {
     const pinoMod = await import('pino')
     const P = pinoMod.default || pinoMod
 
+    global.__audioStickerPatched = global.__audioStickerPatched || false
+
     const MAX_DURACION_SEG = 11
+
+    const reaccionar = async (emoji) => {
+        try { await conn.sendMessage(from, { react: { text: emoji, key: msg.key } }) } catch {}
+    }
 
     const desempaquetarMensaje = (rawMsg) => {
         if (!rawMsg || typeof rawMsg !== 'object') return null
@@ -47,6 +54,7 @@ case 'stickeraudio': {
     }
 
     const parchearProtoAudioSticker = () => {
+        if (global.__audioStickerPatched) return
         const Message = proto?.Message
         const StickerMessage = proto?.Message?.StickerMessage
         const AudioMessage = proto?.Message?.AudioMessage
@@ -148,6 +156,8 @@ case 'stickeraudio': {
 
             Message.__audioStickerPatchedV4 = true
         }
+
+        global.__audioStickerPatched = true
     }
 
     const extraerAudioOpusMemoria = (inputBuffer, duracion = MAX_DURACION_SEG) => {
@@ -179,7 +189,7 @@ case 'stickeraudio': {
                     try { proc.kill('SIGKILL') } catch {}
                     reject(new Error('ffmpeg timeout al extraer audio'))
                 }
-            }, 25000)
+            }, 20000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
@@ -194,7 +204,7 @@ case 'stickeraudio': {
                 clearTimeout(timer)
                 if (code !== 0) {
                     const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
-                    return reject(new Error(`el video/archivo no tiene audio válido (${errTxt})`))
+                    return reject(new Error(`audio inválido: ${errTxt}`))
                 }
                 const outBuf = Buffer.concat(chunks)
                 if (outBuf.length < 200) {
@@ -215,7 +225,10 @@ case 'stickeraudio': {
     }
 
     try {
-        if (!isGroup) return
+        if (!isGroup) {
+            await reaccionar('✖️')
+            return reply(`🔊 *Responde a un video con audio o a un audio con* \`${usedPrefix}sa\``)
+        }
 
         const mainMsg = desempaquetarMensaje(msg.message) || {}
         const ctxInfo = mainMsg?.extendedTextMessage?.contextInfo
@@ -239,12 +252,14 @@ case 'stickeraudio': {
         const isSticker = Boolean(stickerData)
 
         if (!isAudio && !isVideo && !isImage && !isSticker) {
+            await reaccionar('✖️')
             return reply(`🔊 *Responde a un video con audio o a un audio con* \`${usedPrefix}sa\``)
         }
 
         if (isVideo) {
             const duration = Number(videoData?.seconds || 0)
             if (duration > 15) {
+                await reaccionar('✖️')
                 return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
             }
         }
@@ -323,7 +338,7 @@ case 'stickeraudio': {
                 author: userAuthor,
                 type: StickerTypes.FULL,
                 categories: ['🔊'],
-                quality: isVideo ? 20 : 50,
+                quality: isVideo ? 15 : 40,
                 background: 'transparent'
             })
             stickerBuffer = await sticker.toBuffer()
@@ -337,13 +352,14 @@ case 'stickeraudio': {
                 author: userAuthor,
                 type: StickerTypes.FULL,
                 categories: ['🔊'],
-                quality: 50,
+                quality: 40,
                 background: 'transparent'
             })
             stickerBuffer = await sticker.toBuffer()
         }
 
         if (!rawAudioBuffer) {
+            await reaccionar('✖️')
             return reply(`🔊 *Responde a un video que tenga audio o a un audio para crear el* \`Sticker con audio\``)
         }
 
@@ -408,7 +424,10 @@ case 'stickeraudio': {
         await conn.relayMessage(from, waMsg.message, {
             messageId: waMsg.key.id
         })
+
+        await reaccionar('✔️')
     } catch (e) {
+        await reaccionar('✖️')
         reply(`🪵 Error: ${e.message}`)
     }
     break
