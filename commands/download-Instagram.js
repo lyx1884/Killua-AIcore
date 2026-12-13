@@ -8,6 +8,79 @@ case 'insta': {
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
+    const { spawn } = await import('child_process')
+
+    const convertirVideoMp4Memoria = (inputBuffer, conAudio = true) => {
+        return new Promise((resolve, reject) => {
+            const args = [
+                '-hide_banner',
+                '-loglevel', 'error',
+                '-i', 'pipe:0',
+                '-c:v', 'libx264',
+                '-preset', 'ultrafast',
+                '-crf', '24',
+                '-pix_fmt', 'yuv420p',
+                '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
+            ]
+
+            if (conAudio) {
+                args.push('-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100')
+            } else {
+                args.push('-an')
+            }
+
+            args.push('-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1')
+
+            const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'pipe', 'pipe'] })
+            const chunks = []
+            const errChunks = []
+            let terminado = false
+
+            const timer = setTimeout(() => {
+                if (!terminado) {
+                    terminado = true
+                    try { proc.kill('SIGKILL') } catch {}
+                    reject(new Error('ffmpeg timeout al convertir video'))
+                }
+            }, 45000)
+
+            proc.stdout.on('data', (d) => chunks.push(d))
+            proc.stderr.on('data', (d) => errChunks.push(d))
+            proc.stdin.on('error', () => {})
+
+            proc.on('error', (e) => {
+                if (terminado) return
+                terminado = true
+                clearTimeout(timer)
+                reject(e.code === 'ENOENT' ? new Error('ffmpeg no instalado') : e)
+            })
+
+            proc.on('close', (code) => {
+                if (terminado) return
+                terminado = true
+                clearTimeout(timer)
+                if (code !== 0) {
+                    const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
+                    return reject(new Error(errTxt || `ffmpeg exit ${code}`))
+                }
+                const out = Buffer.concat(chunks)
+                if (!out.length) return reject(new Error('ffmpeg devolvió video vacío'))
+                resolve(out)
+            })
+
+            try {
+                proc.stdin.write(inputBuffer)
+                proc.stdin.end()
+            } catch (writeErr) {
+                if (!terminado) {
+                    terminado = true
+                    clearTimeout(timer)
+                    reject(writeErr)
+                }
+            }
+        })
+    }
+
     try {
         const apiUrl = `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
         const res = await axios.get(apiUrl, { timeout: 30000 })
@@ -20,7 +93,7 @@ case 'insta': {
 
         if (Array.isArray(arrayMedios)) {
             for (const item of arrayMedios) {
-                const url = typeof item === 'string' ? item : (item.url || item.dl || item.link)
+                const url = typeof item === 'string' ? item : (item?.url || item?.dl || item?.link)
                 if (url && !seenUrls.has(url)) {
                     seenUrls.add(url)
                     mediaUrls.push(url)
@@ -43,19 +116,30 @@ case 'insta': {
 *┗━━━━❏*`
 
         // 🔴 FORZAMOS LA DESCARGA DIRECTA (Evita el error de 47 KB)
-        const mediaBuffer = await axios.get(mediaUrl, { 
-            responseType: 'arraybuffer', 
+        const rawBuffer = await axios.get(mediaUrl, {
+            responseType: 'arraybuffer',
             timeout: 60000,
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36'
             }
         }).then(r => Buffer.from(r.data))
 
-        await conn.sendMessage(from, { 
-            video: mediaBuffer, 
+        let videoBuffer = rawBuffer
+        try {
+            videoBuffer = await convertirVideoMp4Memoria(rawBuffer, true)
+        } catch {
+            try {
+                videoBuffer = await convertirVideoMp4Memoria(rawBuffer, false)
+            } catch {
+                videoBuffer = rawBuffer
+            }
+        }
+
+        await conn.sendMessage(from, {
+            video: videoBuffer,
             caption: caption,
             mentions: [sender],
-            mimetype: 'video/mp4' 
+            mimetype: 'video/mp4'
         }, { quoted: msg })
 
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
