@@ -3,30 +3,28 @@ case 'tiktok2': {
     const desc = 'Descarga videos de TikTok-V2'
 
     if (!isGroup) return
-    if (!q) return reply('Ingresa un enlace de \`TikTok.\`')
+    if (!q) return reply('🪵 Ingresa un enlace de \`TikTok.\`')
 
     const isUrl = /tiktok\.com/i.test(q)
-    if (!isUrl) return reply('*Ingresa un enlace válido de TikTok*')
+    if (!isUrl) return reply('🪵 *Ingresa un enlace válido de TikTok*')
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
     try {
-        // 🔴 API de Sylphyy usando global.apikey
-        const apiUrl = `https://sylphyy.xyz/search/tiktok?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
+        // 🔴 API corregida: /download/tiktok
+        const apiUrl = `https://sylphyy.xyz/download/tiktok?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
         
         const response = await axios.get(apiUrl, { timeout: 30000 })
         const data = response.data
 
-        // Verificamos si la respuesta fue exitosa
         if (data?.status === false || data?.error) {
             console.log('Error de API TikTok:', data)
             return reply('> ✐ No se pudo obtener el video (Error de API)')
         }
 
-        // Intentamos extraer los datos desde varias rutas posibles (por si cambia el JSON)
         const result = data?.result || data?.data || data
         
-        // Buscamos el enlace del video de forma flexible
+        // Buscador flexible del enlace del video
         const videoUrl = result?.dl 
                       || result?.video 
                       || result?.play 
@@ -39,7 +37,6 @@ case 'tiktok2': {
             throw new Error('La API no devolvió un enlace de video válido')
         }
 
-        // Extraemos los datos para el texto
         const stats = result?.stats || result?.statistics || {}
         const author = result?.author || result?.user || {}
         
@@ -63,13 +60,11 @@ case 'tiktok2': {
 ┃ \`Pedido por:\` *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
-        // Descargamos el video en memoria
         const videoBuffer = await axios.get(videoUrl, { 
             responseType: 'arraybuffer',
             timeout: 60000
         }).then(r => Buffer.from(r.data))
         
-        // Enviamos el video
         await conn.sendMessage(from, { 
             video: videoBuffer, 
             caption: caption,
