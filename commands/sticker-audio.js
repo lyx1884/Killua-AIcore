@@ -168,7 +168,6 @@ case 'stickeraudio': {
                 '-t', String(MAX_DURACION_SEG),
                 '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,format=rgba',
                 '-c:v', 'libwebp',
-                '-preset', 'ultrafast',
                 '-quality', '85',
                 '-compression_level', '0',
                 '-loop', '0',
