@@ -2,7 +2,7 @@ import { watchFile, unwatchFile } from 'fs'
 import chalk from 'chalk'
 import { fileURLToPath } from 'url'
 
-global.owner = ['16693024950', '5216641784469', '50493516016', '']
+global.owner = ['16693024950', '5216641784469', '50493516016', '5212431268546']
 global.dev = '𝕯ᴇᴠɪɪ'
 global.org = '𝗔𝗜𝗰𝗼𝗿𝗲 Operacion.js'
 global.botName = '𝗞𝗶𝗹𝗹𝘂𝗮-𝗔𝗜𝗰𝗼𝗿𝗲'
