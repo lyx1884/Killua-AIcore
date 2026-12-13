@@ -20,8 +20,8 @@ case 'stickeraudio': {
 
     global.__audioStickerPatched = global.__audioStickerPatched || false
 
-    const MAX_DURACION_SEG = 12
-    const MIN_DURACION_SEG = 10
+    const MAX_DURACION_SEG = 10
+    const MIN_DURACION_SEG = 6
 
     const reaccionar = async (emoji) => {
         try { await conn.sendMessage(from, { react: { text: emoji, key: msg.key } }) } catch {}
@@ -59,63 +59,55 @@ case 'stickeraudio': {
         const AudioMessage = proto?.Message?.AudioMessage
         if (!Message || !StickerMessage || !AudioMessage) return
 
-        if (!StickerMessage.__audioStickerPatchedV4) {
+        if (!StickerMessage.__audioStickerPatchedV5) {
             const origStkEncode = StickerMessage.encode.bind(StickerMessage)
             const origStkFrom = StickerMessage.fromObject.bind(StickerMessage)
             const origStkTo = StickerMessage.toObject.bind(StickerMessage)
 
-            let nativoAudio = false
-            try {
-                const probe = origStkEncode({ audioMessage: { mimetype: 'audio/ogg; codecs=opus' } }).finish()
-                nativoAudio = Boolean(probe && probe.length > 0)
-            } catch {}
-
-            if (!nativoAudio) {
-                StickerMessage.fromObject = function (object) {
-                    const m = origStkFrom(object)
-                    if (object && typeof object === 'object') {
-                        if (object.__field24 != null) m.__field24 = Number(object.__field24)
-                        if (object.emojis != null) m.emojis = String(object.emojis)
-                        if (object.audioMessage != null) {
-                            m.audioMessage = AudioMessage.fromObject(object.audioMessage)
-                        }
+            StickerMessage.fromObject = function (object) {
+                const m = origStkFrom(object)
+                if (object && typeof object === 'object') {
+                    if (object.__field24 != null) m.__field24 = Number(object.__field24)
+                    if (object.emojis != null) m.emojis = String(object.emojis)
+                    if (object.audioMessage != null) {
+                        m.audioMessage = AudioMessage.fromObject(object.audioMessage)
                     }
-                    return m
                 }
-
-                StickerMessage.toObject = function (message, options) {
-                    const obj = origStkTo(message, options)
-                    if (message && typeof message === 'object') {
-                        if (message.__field24 != null) obj.__field24 = message.__field24
-                        if (message.emojis != null) obj.emojis = message.emojis
-                        if (message.audioMessage != null) {
-                            obj.audioMessage = AudioMessage.toObject(message.audioMessage, options)
-                        }
-                    }
-                    return obj
-                }
-
-                StickerMessage.encode = function (message, writer) {
-                    writer = origStkEncode(message, writer)
-                    if (message && typeof message === 'object') {
-                        if (message.__field24 != null) {
-                            writer.uint32(192).uint32(Number(message.__field24))
-                        }
-                        if (message.emojis != null) {
-                            writer.uint32(202).string(String(message.emojis))
-                        }
-                        if (message.audioMessage != null) {
-                            AudioMessage.encode(message.audioMessage, writer.uint32(210).fork()).ldelim()
-                        }
-                    }
-                    return writer
-                }
+                return m
             }
 
-            StickerMessage.__audioStickerPatchedV4 = true
+            StickerMessage.toObject = function (message, options) {
+                const obj = origStkTo(message, options)
+                if (message && typeof message === 'object') {
+                    if (message.__field24 != null) obj.__field24 = message.__field24
+                    if (message.emojis != null) obj.emojis = message.emojis
+                    if (message.audioMessage != null) {
+                        obj.audioMessage = AudioMessage.toObject(message.audioMessage, options)
+                    }
+                }
+                return obj
+            }
+
+            StickerMessage.encode = function (message, writer) {
+                writer = origStkEncode(message, writer)
+                if (message && typeof message === 'object') {
+                    if (message.__field24 != null) {
+                        writer.uint32(192).uint32(Number(message.__field24))
+                    }
+                    if (message.emojis != null) {
+                        writer.uint32(202).string(String(message.emojis))
+                    }
+                    if (message.audioMessage != null) {
+                        AudioMessage.encode(message.audioMessage, writer.uint32(210).fork()).ldelim()
+                    }
+                }
+                return writer
+            }
+
+            StickerMessage.__audioStickerPatchedV5 = true
         }
 
-        if (!Message.__audioStickerPatchedV4) {
+        if (!Message.__audioStickerPatchedV5) {
             const origMsgEncode = Message.encode.bind(Message)
             const origMsgFrom = Message.fromObject.bind(Message)
             const origMsgTo = Message.toObject.bind(Message)
@@ -153,7 +145,7 @@ case 'stickeraudio': {
                 return writer
             }
 
-            Message.__audioStickerPatchedV4 = true
+            Message.__audioStickerPatchedV5 = true
         }
 
         global.__audioStickerPatched = true
@@ -166,10 +158,10 @@ case 'stickeraudio': {
                 '-loglevel', 'error',
                 '-i', 'pipe:0',
                 '-t', String(MAX_DURACION_SEG),
-                '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,format=rgba',
+                '-vf', 'scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba',
                 '-c:v', 'libwebp',
-                '-quality', '85',
-                '-compression_level', '0',
+                '-quality', '75',
+                '-compression_level', '4',
                 '-loop', '0',
                 '-an',
                 '-f', 'webp',
@@ -185,7 +177,7 @@ case 'stickeraudio': {
                     try { proc.kill('SIGKILL') } catch {}
                     reject(new Error('ffmpeg timeout sticker'))
                 }
-            }, 20000)
+            }, 25000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
@@ -226,10 +218,10 @@ case 'stickeraudio': {
                 '-hide_banner',
                 '-loglevel', 'error',
                 '-i', 'pipe:0',
-                '-vf', 'scale=512:512:force_original_aspect_ratio=decrease,format=rgba',
+                '-vf', 'scale=512:512:force_original_aspect_ratio=increase,crop=512:512,format=rgba',
                 '-c:v', 'libwebp',
-                '-quality', '90',
-                '-compression_level', '0',
+                '-quality', '80',
+                '-compression_level', '4',
                 '-f', 'webp',
                 'pipe:1'
             ], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -288,9 +280,7 @@ case 'stickeraudio': {
                 '-t', String(duracion),
                 '-c:a', 'libopus',
                 '-application', 'voip',
-                '-b:a', '24k',
-                '-vbr', 'off',
-                '-compression_level', '0',
+                '-b:a', '48k',
                 '-ac', '1',
                 '-ar', '48000',
                 '-map_metadata', '-1',
@@ -308,7 +298,7 @@ case 'stickeraudio': {
                     try { proc.kill('SIGKILL') } catch {}
                     reject(new Error('ffmpeg timeout audio'))
                 }
-            }, 10000)
+            }, 15000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
@@ -341,6 +331,27 @@ case 'stickeraudio': {
                 reject(writeErr)
             }
         })
+    }
+
+    const agregarExifSoundSticker = (webpBuffer, audioBuffer) => {
+        const crypto = cryptoMod
+        const soundSha = crypto.createHash('sha256').update(audioBuffer).digest('base64')
+        const exifPayload = JSON.stringify({
+            'sticker-pack-name': 'Killua',
+            'sticker-pack-publisher': global.dev || 'EvoCore',
+            'emojis': ['🔊'],
+            'sound-sha256': soundSha
+        })
+        const exifData = Buffer.from(exifPayload, 'utf-8')
+        const exifLength = exifData.length
+        const header = Buffer.from([
+            0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+            (exifLength >> 0) & 0xff,
+            (exifLength >> 8) & 0xff,
+            (exifLength >> 16) & 0xff,
+            (exifLength >> 24) & 0xff
+        ])
+        return Buffer.concat([webpBuffer, header, exifData])
     }
 
     try {
@@ -381,7 +392,7 @@ case 'stickeraudio': {
                 await reaccionar('✖️')
                 return reply(`⚠️ *El video es demasiado corto. Debe durar entre* _${MIN_DURACION_SEG} y ${MAX_DURACION_SEG} segundos_.`)
             }
-            if (duration > MAX_DURACION_SEG + 3) {
+            if (duration > MAX_DURACION_SEG + 2) {
                 await reaccionar('✖️')
                 return reply(`⚠️ *El video es demasiado largo. Debe durar entre* _${MIN_DURACION_SEG} y ${MAX_DURACION_SEG} segundos_.`)
             }
@@ -477,17 +488,18 @@ case 'stickeraudio': {
         }
 
         const opusBuffer = await extraerAudioOpusMemoria(rawAudioBuffer, duracionSeg)
+        const stickerConExif = agregarExifSoundSticker(stickerBuffer, opusBuffer)
 
         parchearProtoAudioSticker()
 
         const [stickerMedia, audioMedia] = await Promise.all([
             prepareWAMessageMedia(
-                { sticker: stickerBuffer },
+                { sticker: stickerConExif },
                 { upload: conn.waUploadToServer }
             ),
             prepareWAMessageMedia(
-                { audio: opusBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: true },
-                { upload: conn.waUploadToServer, mediaTypeOverride: 'ptt' }
+                { audio: opusBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: false },
+                { upload: conn.waUploadToServer, mediaTypeOverride: 'audio' }
             )
         ])
 
