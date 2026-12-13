@@ -9,7 +9,6 @@ case 'insta': {
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
     try {
-        // API Sylphyy Instagram
         const apiUrl = `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
         const res = await axios.get(apiUrl, { timeout: 30000 })
         const data = res.data
@@ -17,7 +16,6 @@ case 'insta': {
         let mediaUrls = []
         let seenUrls = new Set()
 
-        // Buscador flexible de enlaces
         const arrayMedios = data?.data || data?.result || data?.resultados || data?.medias
 
         if (Array.isArray(arrayMedios)) {
@@ -34,54 +32,36 @@ case 'insta': {
             mediaUrls.push(data.result)
         }
 
-        if (mediaUrls.length === 0) {
-            throw new Error('La API no devolvió un enlace válido')
-        }
+        if (mediaUrls.length === 0) throw new Error('La API no devolvió un enlace válido')
 
-        // Extraer datos si la API los da (Título y Autor)
-        const result = data?.result || data?.data || data
-        const title = result?.title || result?.desc || result?.caption || 'Post de Instagram'
-        const author = result?.author || result?.user || result?.username || 'Desconocido'
+        // 🔴 SOLO EL PRIMER VIDEO
+        const mediaUrl = mediaUrls[0]
 
-        for (let i = 0; i < mediaUrls.length; i++) {
-            const mediaUrl = mediaUrls[i]
-            
-            const caption = `*┏━━━━❏*
-┃ \`Título\`: *${title.substring(0, 50)}${title.length > 50 ? '...' : ''}*
-┃ \`Autor\`: *${author}*
-┃ \`Tipo\`: *Video*
-┃ \`Elemento\`: *${i + 1}/${mediaUrls.length}*
+        // 🔴 CAPTION LIMPIO: Solo enlace y pedido por
+        const caption = `*┏━━━━❏*
 ┃ \`Enlace\`: *${q}*
 ┃ \`Pedido por\`: *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
-            try {
-                // Enviar directamente por URL como video
-                await conn.sendMessage(from, { 
-                    video: { url: mediaUrl }, 
-                    caption: caption,
-                    mentions: [sender],
-                    mimetype: 'video/mp4' 
-                }, { quoted: msg })
-                
-            } catch (downloadErr) {
-                // Si falla la URL directa, descargar y forzar el envío
-                try {
-                    const mediaBuffer = await axios.get(mediaUrl, { 
-                        responseType: 'arraybuffer', 
-                        timeout: 30000 
-                    }).then(r => Buffer.from(r.data))
+        try {
+            await conn.sendMessage(from, { 
+                video: { url: mediaUrl }, 
+                caption: caption,
+                mentions: [sender],
+                mimetype: 'video/mp4' 
+            }, { quoted: msg })
+        } catch (downloadErr) {
+            const mediaBuffer = await axios.get(mediaUrl, { 
+                responseType: 'arraybuffer', 
+                timeout: 30000 
+            }).then(r => Buffer.from(r.data))
 
-                    await conn.sendMessage(from, { 
-                        video: mediaBuffer, 
-                        caption: caption,
-                        mentions: [sender],
-                        mimetype: 'video/mp4' 
-                    }, { quoted: msg })
-                } catch (err) {
-                    await conn.sendMessage(from, { text: `*Media ${i + 1}*\n${mediaUrl}` }, { quoted: msg })
-                }
-            }
+            await conn.sendMessage(from, { 
+                video: mediaBuffer, 
+                caption: caption,
+                mentions: [sender],
+                mimetype: 'video/mp4' 
+            }, { quoted: msg })
         }
 
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
