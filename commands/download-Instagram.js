@@ -1,26 +1,41 @@
 // category: descargas
 case 'insta': {
-    const desc = 'Descargar contenido de Instagram'
+    const desc = 'Descargar contenido de Instagram (inteligente)'
     if (!q) return reply('Ingresa un enlace de *Instagram*')
 
-    const isUrl = /instagram\.com/i.test(q)
-    if (!isUrl) return reply('*Ingresa un enlace válido de Instagram*')
+    if (!/instagram\.com/i.test(q)) return reply('*Ingresa un enlace válido de Instagram*')
 
-    await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
+    await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } }).catch(() => {})
 
     const { spawn } = await import('child_process')
-    const { Readable } = await import('stream')
 
-    const pareceHtmlOJson = (buf) => {
-        if (!buf || !Buffer.isBuffer(buf) || buf.length === 0) return true
-        const head = buf.subarray(0, 64).toString('utf8').trim().toLowerCase()
-        return (
-            head.startsWith('<!doctype') ||
-            head.startsWith('<html') ||
-            head.startsWith('<?xml') ||
-            head.startsWith('{') ||
-            head.startsWith('[')
-        )
+    const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36'
+
+    const detectarTipoBuffer = (buf) => {
+        if (!buf || !Buffer.isBuffer(buf) || buf.length === 0) return 'vacio'
+        const h = buf.subarray(0, 32)
+        if (h[0] === 0x1A && h[1] === 0x45 && h[2] === 0xDF && h[3] === 0xA3) return 'webm'
+        if (h.length >= 12 && h.toString('ascii', 4, 8) === 'ftyp') {
+            const brand = h.toString('ascii', 8, 12).toLowerCase()
+            if (brand.includes('qt')) return 'mov'
+            return 'mp4'
+        }
+        if (h[0] === 0x47 && h[1] === 0x40 && h[2] === 0x11 && h[3] === 0x10) return 'ts'
+        if (h[0] === 0x46 && h[1] === 0x4C && h[2] === 0x56 && h[3] === 0x01) return 'flv'
+        if (h[0] === 0xFF && (h[1] & 0xE0) === 0xE0) return 'mp3'
+        if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4E && h[3] === 0x47) return 'png'
+        if (h[0] === 0xFF && h[1] === 0xD8 && h[2] === 0xFF) return 'jpg'
+        const txt = buf.subarray(0, 64).toString('utf8').trim().toLowerCase()
+        if (txt.startsWith('<!doctype') || txt.startsWith('<html')) return 'html'
+        if (txt.startsWith('<?xml')) return 'xml'
+        if (txt.startsWith('{') || txt.startsWith('[')) return 'json'
+        return 'desconocido'
+    }
+
+    const esVideoValido = (tipo) => ['mp4', 'webm', 'mov', 'ts', 'flv'].includes(tipo)
+
+    const parsearJsonSeguro = (txt) => {
+        try { return JSON.parse(txt) } catch { return null }
     }
 
     const convertirVideoMp4Memoria = (inputBuffer, conAudio = true) => {
@@ -30,32 +45,22 @@ case 'insta': {
             }
 
             const args = [
-                '-hide_banner',
-                '-loglevel', 'error',
+                '-hide_banner', '-loglevel', 'error',
                 '-fflags', '+genpts',
                 '-i', 'pipe:0',
                 '-map', '0:v:0'
             ]
-
-            if (conAudio) {
-                args.push('-map', '0:a:0?')
-            }
-
+            if (conAudio) args.push('-map', '0:a:0?')
             args.push(
                 '-c:v', 'libx264',
-                '-preset', 'fast',
-                '-crf', '23',
+                '-preset', 'veryfast',
+                '-crf', '24',
                 '-pix_fmt', 'yuv420p',
                 '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
                 '-movflags', 'frag_keyframe+empty_moov+default_base_moof'
             )
-
-            if (conAudio) {
-                args.push('-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100')
-            } else {
-                args.push('-an')
-            }
-
+            if (conAudio) args.push('-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100')
+            else args.push('-an')
             args.push('-f', 'mp4', 'pipe:1')
 
             const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -67,20 +72,18 @@ case 'insta': {
                 if (!terminado) {
                     terminado = true
                     try { proc.kill('SIGKILL') } catch {}
-                    reject(new Error('ffmpeg timeout al convertir video'))
+                    reject(new Error('ffmpeg timeout'))
                 }
-            }, 60000)
+            }, 45000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
-
             proc.on('error', (e) => {
                 if (terminado) return
                 terminado = true
                 clearTimeout(timer)
                 reject(e.code === 'ENOENT' ? new Error('ffmpeg no instalado') : e)
             })
-
             proc.on('close', (code) => {
                 if (terminado) return
                 terminado = true
@@ -90,103 +93,204 @@ case 'insta': {
                     return reject(new Error(errTxt || `ffmpeg exit ${code}`))
                 }
                 const out = Buffer.concat(chunks)
-                if (out.length < 1024) {
-                    return reject(new Error('ffmpeg devolvió un video demasiado pequeño o vacío'))
-                }
+                if (out.length < 1024) return reject(new Error('ffmpeg devolvió video vacío'))
                 resolve(out)
             })
-
             proc.stdin.on('error', () => {})
-
-            const sourceStream = Readable.from(inputBuffer)
-            sourceStream.on('error', (streamErr) => {
-                if (!terminado) {
-                    terminado = true
-                    clearTimeout(timer)
-                    try { proc.kill('SIGKILL') } catch {}
-                    reject(streamErr)
-                }
-            })
-            sourceStream.pipe(proc.stdin)
+            proc.stdin.write(inputBuffer)
+            proc.stdin.end()
         })
     }
 
-    try {
-        const apiUrl = `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
-        const res = await axios.get(apiUrl, { timeout: 30000 })
-        const data = res?.data
-
-        let mediaUrls = []
-        const seenUrls = new Set()
-
-        const arrayMedios = data?.data || data?.result || data?.resultados || data?.medias
-
-        if (Array.isArray(arrayMedios)) {
-            for (const item of arrayMedios) {
-                const url = typeof item === 'string' ? item : (item?.url || item?.dl || item?.link)
-                if (url && typeof url === 'string' && !seenUrls.has(url)) {
-                    seenUrls.add(url)
-                    mediaUrls.push(url)
+    const extraerUrlsDeObjeto = (obj, urls = new Set()) => {
+        if (!obj) return urls
+        if (typeof obj === 'string') {
+            if (/^https?:\/\//i.test(obj) && /\.(mp4|webm|mov|m4v|jpg|jpeg|png|webp)(\?|$)/i.test(obj)) {
+                urls.add(obj)
+            }
+            return urls
+        }
+        if (Array.isArray(obj)) {
+            for (const it of obj) extraerUrlsDeObjeto(it, urls)
+            return urls
+        }
+        if (typeof obj === 'object') {
+            const camposClave = ['url', 'dl', 'link', 'download', 'video', 'src', 'video_url', 'download_url', 'hd', 'sd', 'media']
+            for (const k of camposClave) {
+                if (typeof obj[k] === 'string' && /^https?:\/\//i.test(obj[k])) {
+                    urls.add(obj[k])
                 }
             }
-        } else if (typeof data?.url === 'string') {
-            mediaUrls.push(data.url)
-        } else if (typeof data?.result === 'string') {
-            mediaUrls.push(data.result)
+            for (const k in obj) {
+                if (camposClave.includes(k)) continue
+                extraerUrlsDeObjeto(obj[k], urls)
+            }
+        }
+        return urls
+    }
+
+    const descargarConDeteccion = async (url, referer = 'https://www.instagram.com/') => {
+        const res = await axios.get(url, {
+            responseType: 'arraybuffer',
+            timeout: 60000,
+            maxContentLength: Infinity,
+            maxBodyLength: Infinity,
+            validateStatus: () => true,
+            headers: {
+                'User-Agent': UA,
+                'Referer': referer,
+                'Accept': '*/*'
+            }
+        })
+        if (res.status !== 200 || !res.data) {
+            throw new Error(`HTTP ${res.status}`)
+        }
+        const buf = Buffer.from(res.data)
+        const tipo = detectarTipoBuffer(buf)
+        console.log(`[insta] descarga: ${Math.round(buf.length / 1024)}KB | tipo=${tipo} | ct=${res.headers?.['content-type'] || '?'}`)
+        return { buffer: buf, tipo, contentType: res.headers?.['content-type'] || '' }
+    }
+
+    try {
+        const urlsApi = [
+            `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}&api_key=${global.apikey}`,
+            `https://sylphyy.xyz/download/instagram?url=${encodeURIComponent(q)}`,
+            `https://sylphyy.xyz/api/instagram?url=${encodeURIComponent(q)}&apikey=${global.apikey}`
+        ]
+
+        let data = null
+        let ultimoError = null
+
+        for (const apiUrl of urlsApi) {
+            try {
+                console.log(`[insta] probando API: ${apiUrl.slice(0, 80)}...`)
+                const res = await axios.get(apiUrl, {
+                    timeout: 30000,
+                    responseType: 'text',
+                    transformResponse: [(d) => d],
+                    validateStatus: () => true,
+                    headers: { 'User-Agent': UA, 'Accept': 'application/json, text/plain, */*' }
+                })
+
+                if (res.status !== 200) {
+                    ultimoError = new Error(`API status ${res.status}`)
+                    continue
+                }
+
+                const texto = String(res.data || '').trim()
+                const tipoResp = (() => {
+                    const low = texto.slice(0, 64).toLowerCase()
+                    if (low.startsWith('<!doctype') || low.startsWith('<html')) return 'html'
+                    if (low.startsWith('{') || low.startsWith('[')) return 'json'
+                    return 'texto'
+                })()
+
+                console.log(`[insta] API respondió tipo=${tipoResp} | ${texto.slice(0, 100)}...`)
+
+                if (tipoResp === 'html') {
+                    ultimoError = new Error('La API devolvió HTML (posiblemente caída o bloqueada)')
+                    continue
+                }
+
+                const parsed = parsearJsonSeguro(texto)
+                if (!parsed) {
+                    ultimoError = new Error('La API no devolvió JSON parseable')
+                    continue
+                }
+
+                if (parsed.status === false || parsed.success === false || parsed.error) {
+                    ultimoError = new Error(parsed.message || parsed.error || 'API rechazó la solicitud')
+                    continue
+                }
+
+                data = parsed
+                break
+            } catch (e) {
+                ultimoError = e
+            }
         }
 
-        if (mediaUrls.length === 0) throw new Error('La API no devolvió un enlace válido')
+        if (!data) {
+            throw new Error(`API falló tras reintentos: ${ultimoError?.message || 'desconocido'}`)
+        }
 
-        const mediaUrl = mediaUrls[0]
+        const urlsSet = extraerUrlsDeObjeto(data)
+        const mediaUrls = Array.from(urlsSet)
+
+        if (mediaUrls.length === 0) {
+            console.log('[insta] estructura API:', JSON.stringify(data).slice(0, 600))
+            throw new Error('La API no devolvió ninguna URL de video/imagen válida')
+        }
+
+        console.log(`[insta] ${mediaUrls.length} URL(s) encontradas, probando la primera que sea video...`)
 
         const caption = `*┏━━━━❏*
 ┃ \`Enlace\`: *${q}*
 ┃ \`Pedido por\`: *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
-        const rawRes = await axios.get(mediaUrl, {
-            responseType: 'arraybuffer',
-            timeout: 60000,
-            maxContentLength: Infinity,
-            maxBodyLength: Infinity,
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-                'Referer': 'https://www.instagram.com/'
-            }
-        })
+        let videoBuffer = null
+        let tipoFinal = null
+        let ultimoErrorDescarga = null
 
-        if (!rawRes?.data) {
-            throw new Error('No se recibieron datos al descargar el video')
-        }
-
-        const rawBuffer = Buffer.from(rawRes.data)
-        console.log(`[insta] descargado=${rawBuffer.length} bytes (${Math.round(rawBuffer.length / 1024)} KB) | content-type=${rawRes.headers?.['content-type'] || 'desconocido'}`)
-
-        if (!rawBuffer.length || pareceHtmlOJson(rawBuffer)) {
-            throw new Error('El enlace del medio no devolvió un archivo de video válido')
-        }
-
-        let videoBuffer = rawBuffer
-        try {
-            videoBuffer = await convertirVideoMp4Memoria(rawBuffer, true)
-        } catch (errConAudio) {
-            console.log('[insta] reintento sin audio:', errConAudio?.message || errConAudio)
+        for (const url of mediaUrls) {
             try {
-                videoBuffer = await convertirVideoMp4Memoria(rawBuffer, false)
-            } catch (errSinAudio) {
-                console.log('[insta] usando buffer original:', errSinAudio?.message || errSinAudio)
-                videoBuffer = rawBuffer
+                const { buffer, tipo } = await descargarConDeteccion(url)
+
+                if (tipo === 'html' || tipo === 'xml') {
+                    ultimoErrorDescarga = new Error(`URL devolvió ${tipo} en vez de video`)
+                    console.log(`[insta] descartando URL (${tipo}):`, buffer.subarray(0, 120).toString('utf8'))
+                    continue
+                }
+
+                if (tipo === 'json') {
+                    ultimoErrorDescarga = new Error('URL devolvió JSON en vez de video')
+                    continue
+                }
+
+                if (!esVideoValido(tipo)) {
+                    ultimoErrorDescarga = new Error(`Formato no soportado: ${tipo}`)
+                    console.log(`[insta] descartando URL (tipo=${tipo})`)
+                    continue
+                }
+
+                if (tipo === 'mp4') {
+                    console.log(`[insta] MP4 válido detectado (${Math.round(buffer.length / 1024)}KB), enviando directo`)
+                    videoBuffer = buffer
+                    tipoFinal = 'mp4'
+                } else {
+                    console.log(`[insta] ${tipo} detectado, convirtiendo a MP4...`)
+                    try {
+                        videoBuffer = await convertirVideoMp4Memoria(buffer, true)
+                        tipoFinal = 'mp4'
+                    } catch (e1) {
+                        console.log('[insta] conversión con audio falló, reintentando sin audio:', e1.message)
+                        try {
+                            videoBuffer = await convertirVideoMp4Memoria(buffer, false)
+                            tipoFinal = 'mp4'
+                        } catch (e2) {
+                            console.log('[insta] conversión sin audio también falló:', e2.message)
+                            ultimoErrorDescarga = e2
+                            continue
+                        }
+                    }
+                }
+
+                if (videoBuffer && videoBuffer.length > 1024) break
+            } catch (e) {
+                ultimoErrorDescarga = e
+                console.log(`[insta] URL falló: ${e.message}`)
             }
         }
 
-        if (!videoBuffer || !Buffer.isBuffer(videoBuffer) || !videoBuffer.length) {
-            throw new Error('No se pudo preparar el video para enviar')
+        if (!videoBuffer || !videoBuffer.length) {
+            throw new Error(`Ninguna URL sirvió: ${ultimoErrorDescarga?.message || 'sin detalles'}`)
         }
 
-        console.log(`[insta] enviado=${videoBuffer.length} bytes (${Math.round(videoBuffer.length / 1024)} KB)`)
+        console.log(`[insta] enviando ${tipoFinal} | ${Math.round(videoBuffer.length / 1024)}KB`)
 
         await conn.sendMessage(from, {
-            video: Readable.from(videoBuffer),
+            video: videoBuffer,
             caption: caption,
             mentions: [sender],
             mimetype: 'video/mp4'
@@ -195,9 +299,9 @@ case 'insta': {
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
     } catch (e) {
-        console.error('Error en insta:', e?.response?.status, e?.response?.data || e?.message || e)
+        console.error('Error en insta:', e?.message || e)
         reply(`> ✐ Error: ${e?.message || 'Error desconocido'}`)
-        await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
+        await conn.sendMessage(from, { react: { text: '❌', key: msg.key } }).catch(() => {})
     }
     break
 }
