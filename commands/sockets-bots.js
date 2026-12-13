@@ -31,12 +31,12 @@ case 'bots': {
         const prefijo = v.prefix || '#'
         const estado = v.globalStopped ? 'DETENIDO' : (v.stopped ? ' PAUSADO' : 'ONLINE ✅')
         return ` *[ ${i + 1} ]* wa.me/${number}
-┃    *Tiempo*: ${tiempo}
-┃    *Prefijo*: ${prefijo}
-┃    *Estado*: \`${estado}\``
+┃  *Tiempo Activo*: ${tiempo}
+┃  *Prefijo*: ${prefijo}
+┃  *Estado*: \`${estado}\``
     }).join('\n');
 
-    const responseMessage = `┏━━━[ \`LISTA DE SUB-ACTV\`
+    const responseMessage = `┏━━━[ \`𝐋𝐈𝐒𝐓𝐀 𝐃𝐄 𝐒𝐔𝐁-𝐀𝐂𝐓𝐕\`
 ┃
 ┃${message}
 ┗━━━❏`
