@@ -1,7 +1,7 @@
 // category: descargas
 case 'play2': {
     const desc = 'Descargar video de YouTube'
-    if (!q) return reply('🌾 *Ingresa el nombre de la canción* \`YouTube-Video\`')
+    if (!q) return reply('🌾 *Ingresa el nombre de la canción* `YouTube-Video`')
 
     try {
         const ytIdRegex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/
@@ -47,18 +47,33 @@ case 'play2': {
         }
 
         const getVideoUrl = async () => {
-            try {
-                const res = await axios.get(`https://api.stellarwa.xyz/dl/ytmp4?url=${encodeURIComponent(videoUrl)}&key=${global.apikey}`, { timeout: 30000 })
-                const data = res.data
-                if (data?.status === true) {
-                    let videoUrl = data.dl || data.data?.dl || data.result?.downloadUrl
-                    if (videoUrl && typeof videoUrl === 'string' && videoUrl.startsWith('http')) {
-                        return videoUrl
-                    }
-                }
-            } catch (e) {}
+            // 🔴 APIs de Sylphyy para video
+            const endpoints = [
+                `https://sylphyy.xyz/download/ytmp4?url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`,
+                `https://sylphyy.xyz/download/v2/ytmp4?url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`
+            ]
 
-            throw new Error('No se pudo obtener el video')
+            for (const apiUrl of endpoints) {
+                try {
+                    const { data } = await axios.get(apiUrl, { timeout: 30000 })
+                    
+                    // Buscamos la URL en las posibles rutas del JSON
+                    const candidate = data?.result?.dl_url 
+                                   || data?.dl 
+                                   || data?.data?.dl 
+                                   || data?.result?.downloadUrl
+                                   || data?.url
+
+                    if (candidate && typeof candidate === 'string' && candidate.startsWith('http')) {
+                        return candidate
+                    }
+                } catch (e) {
+                    // Si falla esta API, el bucle pasa a la siguiente
+                    console.log(`Fallo en endpoint ${apiUrl}:`, e.message)
+                }
+            }
+
+            throw new Error('No se pudo obtener el video de ninguna API')
         }
 
         const downloadUrl = await getVideoUrl()
