@@ -36,7 +36,7 @@ case 'bots': {
 ┃  *Estado*: \`${estado}\``
     }).join('\n');
 
-    const responseMessage = `┏━━━[ \`𝐋𝐈𝐒𝐓𝐀 𝐃𝐄 𝐒𝐔𝐁-𝐀𝐂𝐓𝐕\`
+    const responseMessage = `┏━━[ \`𝐒𝐔𝐁-𝐀𝐂𝐓𝐈𝐕𝐎𝐒\`
 ┃
 ┃${message}
 ┗━━━❏`
