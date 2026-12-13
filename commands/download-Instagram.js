@@ -1,4 +1,3 @@
-
 // category: descargas
 case 'insta': {
     const desc = 'Descargar contenido de Instagram'
@@ -11,6 +10,18 @@ case 'insta': {
 
     const { spawn } = await import('child_process')
     const { Readable } = await import('stream')
+
+    const pareceHtmlOJson = (buf) => {
+        if (!buf || !buf.length) return true
+        const head = buf.subarray(0, 64).toString('utf8').trim().toLowerCase()
+        return (
+            head.startsWith('<!doctype') ||
+            head.startsWith('<html') ||
+            head.startsWith('<?xml') ||
+            head.startsWith('{') ||
+            head.startsWith('[')
+        )
+    }
 
     const convertirVideoMp4Memoria = (inputBuffer, conAudio = true) => {
         return new Promise((resolve, reject) => {
@@ -28,8 +39,8 @@ case 'insta': {
 
             args.push(
                 '-c:v', 'libx264',
-                '-preset', 'veryfast',
-                '-crf', '24',
+                '-preset', 'fast',
+                '-crf', '23',
                 '-pix_fmt', 'yuv420p',
                 '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
                 '-movflags', 'frag_keyframe+empty_moov+default_base_moof'
@@ -75,13 +86,14 @@ case 'insta': {
                     return reject(new Error(errTxt || `ffmpeg exit ${code}`))
                 }
                 const out = Buffer.concat(chunks)
-                if (!out.length) return reject(new Error('ffmpeg devolvió video vacío'))
+                if (out.length < 1024) {
+                    return reject(new Error('ffmpeg devolvió un video demasiado pequeño o vacío'))
+                }
                 resolve(out)
             })
 
             proc.stdin.on('error', () => {})
 
-            // Escribir respetando backpressure para no truncar videos grandes
             const sourceStream = Readable.from(inputBuffer)
             sourceStream.on('error', (streamErr) => {
                 if (!terminado) {
@@ -134,26 +146,35 @@ case 'insta': {
             maxContentLength: Infinity,
             maxBodyLength: Infinity,
             headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36'
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+                'Referer': 'https://www.instagram.com/'
             }
         })
 
         const rawBuffer = Buffer.from(rawRes.data)
-        if (!rawBuffer.length) throw new Error('El archivo descargado está vacío')
+        console.log(`[insta] descargado=${rawBuffer.length} bytes (${Math.round(rawBuffer.length / 1024)} KB) | content-type=${rawRes.headers?.['content-type'] || 'desconocido'}`)
+
+        if (!rawBuffer.length || pareceHtmlOJson(rawBuffer)) {
+            throw new Error('El enlace del medio no devolvió un archivo de video válido')
+        }
 
         let videoBuffer = rawBuffer
         try {
             videoBuffer = await convertirVideoMp4Memoria(rawBuffer, true)
-        } catch {
+        } catch (errConAudio) {
+            console.log('[insta] reintento sin audio:', errConAudio.message)
             try {
                 videoBuffer = await convertirVideoMp4Memoria(rawBuffer, false)
-            } catch {
+            } catch (errSinAudio) {
+                console.log('[insta] usando buffer original:', errSinAudio.message)
                 videoBuffer = rawBuffer
             }
         }
 
+        console.log(`[insta] enviado=${videoBuffer.length} bytes (${Math.round(videoBuffer.length / 1024)} KB)`)
+
         await conn.sendMessage(from, {
-            video: videoBuffer,
+            video: Readable.from(videoBuffer),
             caption: caption,
             mentions: [sender],
             mimetype: 'video/mp4'
