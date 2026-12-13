@@ -22,7 +22,7 @@ case 'bots': {
 
     if (activeConns.length === 0) {
         await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
-        return reply('🌱 *No hay* \`Sockets\` *activos en este momento.*')
+        return reply('🌱 *En Este Momento No Hay* \`SUB-BOTS\` *activo*')
     }
 
     const message = activeConns.map((v, i) => {
@@ -30,15 +30,15 @@ case 'bots': {
         const tiempo = v.uptime ? convertirMs(Date.now() - v.uptime) : 'En línea'
         const prefijo = v.prefix || '#'
         const estado = v.globalStopped ? 'DETENIDO' : (v.stopped ? ' PAUSADO' : 'ACTIVO')
-        return `┃ *[ ${i + 1} ]* wa.me/${number}
-┃    🕔 ${tiempo}
+        return ` *[ ${i + 1} ]* wa.me/${number}
+┃    ${tiempo}
 ┃    *Prefijo*: ${prefijo}
 ┃    *Estado*: \`${estado}\``
     }).join('\n');
 
-    const responseMessage = `┏━━━━[ \`LISTA DE SOCKETS ACTIVOS\`
+    const responseMessage = `┏━━━━[ \`LISTA DE SUB-ACTV\`
 ┃
-┃ \`Sockets-Conectado\`: ${activeConns.length}
+┃ \`SUB-ACTV\`: ${activeConns.length}
 ┃
 ┃${message}
 ┗━━━━❏`
