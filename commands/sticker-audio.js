@@ -22,7 +22,7 @@ case 'stickeraudio': {
 
     global.__audioStickerPatched = global.__audioStickerPatched || false
 
-    const MAX_DURACION_SEG = 11
+    const MAX_DURACION_SEG = 20
 
     const reaccionar = async (emoji) => {
         try { await conn.sendMessage(from, { react: { text: emoji, key: msg.key } }) } catch {}
@@ -170,8 +170,9 @@ case 'stickeraudio': {
                 '-t', String(duracion),
                 '-c:a', 'libopus',
                 '-application', 'voip',
-                '-b:a', '48k',
+                '-b:a', '32k',
                 '-vbr', 'on',
+                '-compression_level', '0',
                 '-ac', '1',
                 '-ar', '48000',
                 '-map_metadata', '-1',
@@ -189,7 +190,7 @@ case 'stickeraudio': {
                     try { proc.kill('SIGKILL') } catch {}
                     reject(new Error('ffmpeg timeout al extraer audio'))
                 }
-            }, 20000)
+            }, 15000)
 
             proc.stdout.on('data', (d) => chunks.push(d))
             proc.stderr.on('data', (d) => errChunks.push(d))
@@ -258,9 +259,9 @@ case 'stickeraudio': {
 
         if (isVideo) {
             const duration = Number(videoData?.seconds || 0)
-            if (duration > 15) {
+            if (duration > 20) {
                 await reaccionar('✖️')
-                return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
+                return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _20 segundos_.`)
             }
         }
 
@@ -338,7 +339,7 @@ case 'stickeraudio': {
                 author: userAuthor,
                 type: StickerTypes.FULL,
                 categories: ['🔊'],
-                quality: isVideo ? 15 : 40,
+                quality: isVideo ? 10 : 30,
                 background: 'transparent'
             })
             stickerBuffer = await sticker.toBuffer()
@@ -352,7 +353,7 @@ case 'stickeraudio': {
                 author: userAuthor,
                 type: StickerTypes.FULL,
                 categories: ['🔊'],
-                quality: 40,
+                quality: 30,
                 background: 'transparent'
             })
             stickerBuffer = await sticker.toBuffer()
