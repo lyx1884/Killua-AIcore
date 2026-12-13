@@ -3,24 +3,22 @@ case 'tiktok2': {
     const desc = 'Descarga videos de TikTok-V2'
 
     if (!isGroup) return
-    if (!q) return reply('🪵 Ingresa un enlace de \`TikTok.\`')
+    if (!q) return reply('Ingresa un enlace de *TikTok.*')
 
     const isUrl = /tiktok\.com/i.test(q)
-    if (!isUrl) return reply('🪵 *Ingresa un enlace válido de TikTok*')
+    if (!isUrl) return reply('*Ingresa un enlace válido de TikTok*')
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
     try {
-        // 🔴 API corregida: /download/tiktok
         const apiUrl = `https://sylphyy.xyz/download/tiktok?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
         
         const response = await axios.get(apiUrl, { timeout: 30000 })
         const data = response.data
 
-        if (data?.status === false || data?.error) {
-            console.log('Error de API TikTok:', data)
-            return reply('> ✐ No se pudo obtener el video (Error de API)')
-        }
+        // Imprimir la respuesta en consola por si falla
+        console.log('--- RESPUESTA DE SYLPHYY (TIKTOK) ---')
+        console.log(JSON.stringify(data, null, 2))
 
         const result = data?.result || data?.data || data
         
@@ -33,29 +31,36 @@ case 'tiktok2': {
                       || data?.dl
 
         if (!videoUrl || typeof videoUrl !== 'string') {
-            console.log('JSON inesperado de Sylphyy (TikTok):', JSON.stringify(data, null, 2))
             throw new Error('La API no devolvió un enlace de video válido')
         }
 
-        const stats = result?.stats || result?.statistics || {}
-        const author = result?.author || result?.user || {}
+        // Buscador flexible de estadísticas
+        const stats = result?.stats || result?.statistics || data?.stats || {}
+        const author = result?.author || result?.user || data?.author || {}
         
         const formatNumber = (num) => {
-            if (!num) return '0'
+            if (!num || isNaN(num)) return '0'
             const n = Number(num)
             if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
             if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
             return n.toString()
         }
 
+        // Extrayendo las estadísticas con múltiples nombres posibles
+        const vistas = stats.plays || stats.views || stats.play_count || result?.play_count || 0
+        const likes = stats.likes || stats.digg_count || result?.digg_count || 0
+        const comentarios = stats.comments || stats.comment_count || result?.comment_count || 0
+        const compartidos = stats.shares || stats.share_count || result?.share_count || 0
+        const descargas = stats.downloads || stats.download_count || result?.download_count || 0
+
         const caption = `*┏━━━━❏*
-┃ \`Título\`: *${result.title || 'Sin título'}*
+┃ \`Título\`: *${result.title || result.desc || 'Sin título'}*
 ┃ \`Autor\`: *${author.nickname || 'Desconocido'} (@${author.unique_id || author.username || 'unknown'})*
-┃ \`Vistas\`: *${formatNumber(stats.plays || stats.views || stats.play_count)}*
-┃ \`Likes\`: *${formatNumber(stats.likes || stats.digg_count)}*
-┃ \`Comentarios\`: *${formatNumber(stats.comments || stats.comment_count)}*
-┃ \`Compartido\`: *${formatNumber(stats.shares || stats.share_count)}*
-┃ \`Descargas\`: *${formatNumber(stats.downloads || stats.download_count)}*
+┃ \`Vistas\`: *${formatNumber(vistas)}*
+┃ \`Likes\`: *${formatNumber(likes)}*
+┃ \`Comentarios\`: *${formatNumber(comentarios)}*
+┃ \`Compartido\`: *${formatNumber(compartidos)}*
+┃ \`Descargas\`: *${formatNumber(descargas)}*
 ┃ \`Enlace\`: *${q}*
 ┃ \`Pedido por:\` *@${sender.split('@')[0]}*
 *┗━━━━❏*`
