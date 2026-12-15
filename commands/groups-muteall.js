@@ -2,14 +2,14 @@
 case 'muteall': {
     const desc = 'Menciona a todos y silencia a los no administradores'
 
-    if (!isGroup) return reply('🕷 *Este comando solo funciona en grupos*')
+    if (!isGroup) return reply('*Este comando solo funciona en grupos*')
 
     const userAdminStatus = await checkAdmin(conn, from, sender)
     const isAdmin = userAdminStatus.isUserAdmin
     const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
     if (!isAdmin && !isCreatorGlobal) {
-        return reply('❌ *Solo los administradores del grupo o el creador pueden usar este comando*')
+        return reply('*Solo los \`administradores\` del grupo o el \`creador\`pueden usar este comando*')
     }
 
     await conn.sendMessage(from, { react: { text: '📥', key: msg.key } })
@@ -18,7 +18,7 @@ case 'muteall': {
     const participants = metadata.participants
 
     if (!participants || participants.length === 0) {
-        return reply('❌ *No se pudo obtener la lista de participantes.*')
+        return reply('*No se pudo obtener la lista de participantes.*')
     }
 
     let mutedCount = 0
@@ -63,13 +63,11 @@ case 'muteall': {
     global.db.write()
 
     // 🔴 CONSTRUIR MENSAJE CON MENCIONES (como tagall)
-    let mensaje = `*┏━━━━━━❏*
-┃ \`MUTEALL ACTIVADO\`
-┃
+    let mensaje = `*┏━━━━━❏*
+┃ \`𝐌𝐔𝐓𝐄𝐎-𝐆𝐄𝐍𝐄𝐑𝐀𝐋\`
 ┃ *Total miembros:* ${participants.length}
 ┃ *Silenciados:* ${mutedCount}
 ┃ *Administradores:* ${adminCount}
-┃
 `
 
     if (adminList.length > 0 && adminList.length <= 10) {
@@ -97,7 +95,7 @@ case 'muteall': {
         }
     }
 
-    mensaje += `*┗━━━━━━❏*`
+    mensaje += `*┗━━━━━❏*`
 
     // Enviar mensaje con todas las menciones
     await conn.sendMessage(from, { 
