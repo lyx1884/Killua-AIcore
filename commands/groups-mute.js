@@ -6,12 +6,12 @@ case 'mute': {
     const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
     if (!isAdmin && !isCreatorGlobal) {
-        return reply('❌ *Solo los administradores del grupo o el creador pueden usar este comando*')
+        return reply('*Solo los \`administradores\` del grupo o el \`creador\` pueden usar este comando*')
     }
 
     const botStatus = await checkAdmin(conn, from, conn.user.id)
     if (!botStatus.isBotAdmin) {
-        return reply('👑 *El bot necesita ser administrador del grupo para usar este comando*')
+        return reply('*El bot necesita ser \`administrador\` del grupo para usar este comando*')
     }
 
     let target = null
@@ -31,15 +31,15 @@ case 'mute': {
     }
 
     if (!target) {
-        return reply('❕️ *Menciona al usuario, responde a su mensaje o proporciona su número*\n\nEjemplos:\n.mute @usuario\n.mute 521234567890')
+        return reply('*@Menciona al usuario, responde a su mensaje o proporciona su número*\n\nEjemplos:\n.mute @usuario\n.mute 52********')
     }
 
     if (!target.includes('@')) target = `${target}@s.whatsapp.net`
-    if (target === conn.user.id) return reply('🤦🏽‍♂️ *No puedo silenciarme a mí mismo*')
+    if (target === conn.user.id) return reply('*No puedo silenciarme a mí mismo...*')
 
     const targetAdminStatus = await checkAdmin(conn, from, target)
     if (targetAdminStatus.isUserAdmin) {
-        return reply('❌ *No puedes silenciar a un administrador del grupo*')
+        return reply('*No puedes silenciar a un \`administrador\` del grupo*')
     }
 
     // 🔴 VALIDACIÓN DEL CREADOR ELIMINADA - Comenta estas líneas
@@ -55,7 +55,7 @@ case 'mute': {
     global.db.write()
 
     await conn.sendMessage(from, {
-        text: `*🔇 Usuario* \`silenciado\`\n\n@${target.split('@')[0]} ha sido silenciado. Todos sus mensajes serán eliminados automáticamente.\n\n> Para desilenciar usa: .unmute @${target.split('@')[0]}`,
+        text: `*Usuario* \`silenciado\`\n\n@${target.split('@')[0]} ha sido \`silenciado.\` Todos sus mensajes serán eliminados automáticamente.\n\n> Para desilenciar usa: .unmute @${target.split('@')[0]}`,
         mentions: [target]
     })
 
