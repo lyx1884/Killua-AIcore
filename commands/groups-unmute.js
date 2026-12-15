@@ -2,14 +2,14 @@
 case 'unmute': {
     const desc = 'Quita el silencio a un miembro'
 
-    if (!isGroup) return reply('🕸 *Este comando solo funciona en grupos*')
+    if (!isGroup) return reply('*Este comando solo funciona en \`grupos\`')
 
     const userAdminStatus = await checkAdmin(conn, from, sender)
     const isAdmin = userAdminStatus.isUserAdmin
     const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
     if (!isAdmin && !isCreatorGlobal) {
-        return reply('*🕷 Solo los* \`administradores\` *del grupo o el* \`creador\` *pueden usar este comando*')
+        return reply('*Solo los* \`administradores\` *del grupo o el* \`creador\` *pueden usar este comando*')
     }
 
     let target = null
@@ -37,7 +37,7 @@ case 'unmute': {
     }
 
     await conn.sendMessage(from, {
-        text: `🔊 *Usuario desilenciado*\n\n@${target.split('@')[0]} ya puede enviar mensajes nuevamente`,
+        text: `*Usuario desilenciado*\n\n@${target.split('@')[0]} ya puede enviar mensajes nuevamente`,
         mentions: [target]
     })
 
