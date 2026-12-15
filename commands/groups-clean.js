@@ -16,14 +16,14 @@ case 'clean': {
         }
     }
 
-    if (!isGroup) return reply('✳️ *Este comando solo funciona en* \`grupos\`')
+    if (!isGroup) return reply('*Este comando solo funciona en* \`grupos\`')
 
     const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
-    if (!isUserAdmin) return reply('> 👑 Solo \`administradores\` pueden usar este comando')
-    if (!isBotAdmin) return reply('*⚠️ Necesito ser admin para usar este comando*')
+    if (!isUserAdmin) return reply('> Solo \`administradores\` pueden usar este comando')
+    if (!isBotAdmin) return reply('*Necesito ser admin para usar este comando*')
 
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
-    await reply('⏳ *Buscando miembros inactivos...*')
+    await reply('*Buscando miembros inactivos...*')
 
     const metadata = await conn.groupMetadata(from)
     const participants = metadata.participants
