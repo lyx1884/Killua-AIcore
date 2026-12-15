@@ -2,18 +2,18 @@
 case 'unmuteall': {
     const desc = 'Desilencia a todos los miembros del grupo'
 
-    if (!isGroup) return reply('🕷 *Este comando solo funciona en grupos*')
+    if (!isGroup) return reply('*Este comando solo funciona en \`grupos\`')
 
     const userAdminStatus = await checkAdmin(conn, from, sender)
     const isAdmin = userAdminStatus.isUserAdmin
     const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
     if (!isAdmin && !isCreatorGlobal) {
-        return reply('❌ *Solo los administradores del grupo o el creador pueden usar este comando*')
+        return reply('*Solo los \`administradores\` del grupo o el \`creador\` pueden usar este comando*')
     }
 
     if (!global.db.data.mutedUsers) {
-        return reply('📋 *No hay usuarios silenciados en este grupo*')
+        return reply('*No hay usuarios silenciados en este grupo*')
     }
 
     let unmutedCount = 0
@@ -29,11 +29,9 @@ case 'unmuteall': {
 
     global.db.write()
 
-    let mensaje = `*┏━━━━━━❏*
-┃ \`UNMUTEALL ACTIVADO\`
-┃
+    let mensaje = `*┏━━━━❏*
+┃ \`𝐃𝐄𝐒𝐌𝐔𝐓𝐄𝐀𝐃𝐎-𝐆𝐄𝐍𝐄𝐑𝐀𝐋\`
 ┃ *Desilenciados:* ${unmutedCount}
-┃
 `
 
     if (unmutedList.length > 0 && unmutedList.length <= 30) {
@@ -45,7 +43,7 @@ case 'unmuteall': {
     }
 
     mensaje += `┃ *Todos pueden enviar mensajes nuevamente*
-*┗━━━━━━❏*`
+*┗━━━━❏*`
 
     await conn.sendMessage(from, { 
         text: mensaje,
