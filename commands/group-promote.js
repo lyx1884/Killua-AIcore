@@ -38,7 +38,7 @@ case 'promote': {
         for (let user of usersToPromote) {
             await conn.groupParticipantsUpdate(from, [user], 'promote')
         }
-        await reply(`> ⬆️*${usersToPromote.length} usuario(s) ascendido(s)*`)
+        await reply(`> ⬆️ *${usersToPromote.length} usuario(s) ascendido(s)*`)
     } catch (e) {
         reply(`> *✐ Error*: ${e.message}`)
     }
