@@ -15,11 +15,11 @@ case 'promote': {
         }
     }
 
-    if (!isGroup) return reply('> 🪵 Este comando solo funciona en `Grupos`')
+    if (!isGroup) return reply('> *Este comando solo funciona* en `Grupos`')
 
     const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
-    if (!isUserAdmin) return reply('> 👑 Solo `administradores` pueden usar este comando')
-    if (!isBotAdmin) return reply('> ⚠️ Necesito ser `admin` para otorgar rangos')
+    if (!isUserAdmin) return reply('> Solo `administradores` pueden usar este comando')
+    if (!isBotAdmin) return reply('> Necesito ser `admin` para otorgar rangos')
 
     let usersToPromote = []
     if (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid) {
@@ -31,16 +31,16 @@ case 'promote': {
     }
 
     if (usersToPromote.length === 0) {
-        return reply('✨ *Menciona*, `responde` o `ingresa` el número para dar admin')
+        return reply('@*Menciona*, `responde` o `ingresa` el número para dar admin')
     }
 
     try {
         for (let user of usersToPromote) {
             await conn.groupParticipantsUpdate(from, [user], 'promote')
         }
-        await reply(`> ✅ *${usersToPromote.length} usuario(s) ascendido(s)*`)
+        await reply(`> ⬆️*${usersToPromote.length} usuario(s) ascendido(s)*`)
     } catch (e) {
-        reply(`> ✐ Error: ${e.message}`)
+        reply(`> *✐ Error*: ${e.message}`)
     }
     break
 }
