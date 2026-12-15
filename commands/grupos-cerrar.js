@@ -15,19 +15,19 @@ case 'close': {
         }
     }
 
-    if (!isGroup) return reply('🪵 Este comando solo funciona en \`Grupos\`')
+    if (!isGroup) return reply('*Este comando solo funciona en* \`Grupos\`')
 
     const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
-    if (!isUserAdmin) return reply('> 👑 Solo \`administradores\` pueden usar este comando')
-    if (!isBotAdmin) return reply('> ⚠️ Necesito ser \`admin\` para cerrar el grupo')
+    if (!isUserAdmin) return reply('> Solo \`administradores\` pueden usar este comando')
+    if (!isBotAdmin) return reply('> Necesito ser \`admin\` para cerrar el grupo')
 
     try {
         await conn.groupSettingUpdate(from, 'announcement')
         
         const mensaje = `*┏━━━━❏*
 ┃ ✅ *Grupo cerrado*
-┃ 👤 *Por:* @${sender.split('@')[0]}
-┃ 🔒 *Estado:* Solo administradores
+┃ 👤 \`Por:\` @${sender.split('@')[0]}
+┃ 🔒 \`Estado:\` *Solo administradores*
 *┗━━━━❏*`
 
         await conn.sendMessage(from, { 
@@ -36,7 +36,7 @@ case 'close': {
         }, { quoted: msg })
         
     } catch (e) {
-        reply(`✐ Error: ${e.message}`)
+        reply(`*✐ Error:* ${e.message}`)
     }
     break
 }
