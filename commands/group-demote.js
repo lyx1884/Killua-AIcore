@@ -15,11 +15,11 @@ case 'demote': {
         }
     }
 
-    if (!isGroup) return reply('> 🪵 Este comando solo funciona en `Grupos`')
+    if (!isGroup) return reply('> Este comando solo funciona en `Grupos`')
 
     const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
-    if (!isUserAdmin) return reply('> 👑 Solo `administradores` pueden usar este comando')
-    if (!isBotAdmin) return reply('> ⚠️ Necesito ser `admin` para quitar rangos')
+    if (!isUserAdmin) return reply('> Solo `administradores` pueden usar este comando')
+    if (!isBotAdmin) return reply('> Necesito ser `admin` para quitar rangos')
 
     let usersToDemote = []
     if (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid) {
@@ -31,7 +31,7 @@ case 'demote': {
     }
 
     if (usersToDemote.length === 0) {
-        return reply('📉 *Menciona*, `responde` o `ingresa` el número para degradar')
+        return reply('@*Menciona*, `responde` o `ingresa` *el número para degradar*')
     }
 
     try {
@@ -39,9 +39,9 @@ case 'demote': {
             if (user.includes(conn.user.id.split(':')[0])) continue
             await conn.groupParticipantsUpdate(from, [user], 'demote')
         }
-        await reply(`> ✅ *${usersToDemote.length} usuario(s) degradado(s)*`)
+        await reply(`> ⬇️ *${usersToDemote.length} usuario(s) degradado(s)*`)
     } catch (e) {
-        reply(`> ✐ Error: ${e.message}`)
+        reply(`> *✐ Error:* ${e.message}`)
     }
     break
 }
