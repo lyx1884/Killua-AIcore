@@ -6,11 +6,10 @@ case 'del': {
     if (!isGroup) return reply('❌ *Este comando solo funciona en grupos*')
 
     // Verificar permisos
-    const userAdminStatus = await checkAdmin(conn, from, sender)
+    const userAdminStatus = await checkAdmin(conn, from, sender, altSender)
     const isAdmin = userAdminStatus.isUserAdmin
-    const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
-    if (!isAdmin && !isCreatorGlobal) {
+    if (!isAdmin && !isOwner) {
         return reply('👑 *Solo los administradores del grupo o el creador pueden usar este comando*')
     }
 
@@ -46,11 +45,15 @@ case 'del': {
 
     try {
         // Verificar si el mensaje pertenece al bot o a un usuario normal
-        const isBotMessage = targetKey.participant === conn.user.id || targetKey.fromMe
+        const isBotMessage = (await isSelfBot(conn, targetKey.participant)) || targetKey.fromMe
 
         // Si no es mensaje del bot, verificar que el usuario que pide borrar sea admin
-        if (!isBotMessage && !isAdmin && !isCreatorGlobal) {
+        if (!isBotMessage && !isAdmin && !isOwner) {
             return reply('> ❌ *Solo los administradores pueden eliminar mensajes de otros usuarios*')
+        }
+
+        if (isBotMessage) {
+            targetKey.fromMe = true
         }
 
         // Eliminar el mensaje
