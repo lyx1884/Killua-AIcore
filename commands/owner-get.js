@@ -1,10 +1,8 @@
 // category: admin
 case 'get': case 'fetch': {
     const desc = 'Obtiene contenido de un enlace ( propietario )'
-    const rS = await resolveLidToPnJid(conn, from, sender)
-    const sN = rS.split('@')[0]
 
-    if (!global.owner.includes(sN)) {
+    if (!isOwner) {
         return reply(`*🌾 Este Comando No Esta Disponible Para Ti Ve Usa Otro* \`Comando\``)
     }
 
