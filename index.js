@@ -1,23 +1,15 @@
 process.env.TMPDIR = './temp'
 
-/*
- # ------------√ ×------------
-    # Creador del código :: EvoCore.js (leoDev)
-
-    - Este Código Fue Creado Y Desarrollado Por EvoCore.js Para Killua-Wa 
-- Este Código Es la Cabeza Del Bot Con Un Sistema De Optimización Única.
- # ------------√ ×------------
-*/
-
-import { 
-    makeWASocket, 
-    useMultiFileAuthState, 
-    fetchLatestBaileysVersion, 
-    DisconnectReason, 
-    makeCacheableSignalKeyStore, 
+import {
+    makeWASocket,
+    useMultiFileAuthState,
+    fetchLatestWaWebVersion,
+    DisconnectReason,
+    makeCacheableSignalKeyStore,
     downloadMediaMessage,
-    prepareWAMessageMedia, 
-    generateWAMessageFromContent, 
+    downloadContentFromMessage,
+    prepareWAMessageMedia,
+    generateWAMessageFromContent,
     proto,
     Browsers,
     jidNormalizedUser
@@ -26,7 +18,7 @@ import P from 'pino'
 import './src/core.js'
 import chalk from 'chalk'
 import { Boom } from '@hapi/boom'
-import fs, { existsSync, readFileSync, writeFileSync, watchFile, unwatchFile, unlinkSync, mkdirSync, readdirSync, statSync, watch, rmSync } from 'fs'
+import fs, { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, watch, rmSync } from 'fs'
 import { menuContent } from './src/sistema/menu.js'
 import { getMenuVideo } from './MediaCore/media-menu.js'
 import { join, dirname } from 'path'
@@ -40,14 +32,14 @@ import yts from 'yt-search'
 import { Sticker, StickerTypes } from 'wa-sticker-formatter'
 import printLog from './src/sistema/consola.js'
 import readline from 'readline'
-import qrcode from "qrcode"
+import qrcode from 'qrcode'
 import NodeCache from 'node-cache'
 import * as crypto from 'crypto'
 
-import { 
-    startSocket, 
-    reconectarSockets, 
-    codigosActivos 
+import {
+    startSocket,
+    reconectarSockets,
+    codigosActivos
 } from './src/sistema/subcore.js'
 
 let messageCache = new Map()
@@ -63,14 +55,19 @@ const groupCache = new NodeCache({ stdTTL: 600, checkperiod: 60 })
 
 const groupMetadataCache = new Map()
 const lidCache = new Map()
-const metadataTTL = 5000 
+const metadataTTL = 5000
 const reintentos = {}
+let presenceInterval = null
 
 global.startSocket = startSocket
 global.codigosActivos = codigosActivos
 
 const decodeJid = (jid) => {
-    if (!jid) return jid
+    if (!jid || typeof jid !== 'string') return jid
+    try {
+        const normalized = jidNormalizedUser(jid)
+        if (normalized) return normalized
+    } catch {}
     if (/:\d+@/gi.test(jid)) {
         let decode = jid.match(/:(\d+)@/gi) || []
         return jid.replace(decode[0], '@')
@@ -78,20 +75,120 @@ const decodeJid = (jid) => {
     return jid
 }
 
-async function checkAdmin(conn, groupId, userId) {
+async function getGroupMetadataCached(conn, groupId) {
+    let cached = groupMetadataCache.get(groupId)
+    if (cached && (Date.now() - cached.timestamp < metadataTTL)) {
+        return cached.metadata
+    }
+    const meta = await conn.groupMetadata(groupId)
+    groupMetadataCache.set(groupId, { metadata: meta, timestamp: Date.now() })
+    groupCache.set(groupId, meta)
+    return meta
+}
+
+async function getUserIdentifiers(conn, candidateJid, altJid) {
+    const ids = new Set()
+    const addJid = (j) => {
+        if (!j || typeof j !== 'string') return
+        const norm = decodeJid(j)
+        if (norm) ids.add(norm)
+    }
+    addJid(candidateJid)
+    addJid(altJid)
+
+    const snapshot = [...ids]
+    for (const j of snapshot) {
+        try {
+            if (j.endsWith('@lid')) {
+                const pn = await conn?.signalRepository?.lidMapping?.getPNForLID(j)
+                if (pn) addJid(pn)
+            } else if (j.endsWith('@s.whatsapp.net')) {
+                const lid = await conn?.signalRepository?.lidMapping?.getLIDForPN(j)
+                if (lid) addJid(lid)
+            }
+        } catch {}
+    }
+    return ids
+}
+
+async function getBotIdentifiers(conn) {
+    const ids = new Set()
+    if (!conn?.user) return ids
+    const pn = decodeJid(conn.user.id)
+    const lid = decodeJid(conn.user.lid)
+    if (pn) ids.add(pn)
+    if (lid) ids.add(lid)
+    if (pn && !lid) {
+        try {
+            const mappedLid = await conn?.signalRepository?.lidMapping?.getLIDForPN(pn)
+            if (mappedLid) ids.add(decodeJid(mappedLid))
+        } catch {}
+    }
+    return ids
+}
+
+async function isSelfBot(conn, targetJid) {
+    if (!targetJid) return false
+    const botIds = await getBotIdentifiers(conn)
+    const targetIds = await getUserIdentifiers(conn, targetJid)
+    for (const tid of targetIds) {
+        if (botIds.has(tid)) return true
+    }
+    return false
+}
+
+function participantMatchesSet(p, idSet) {
+    if (!p) return false
+    const candidates = [decodeJid(p.id), decodeJid(p.lid), decodeJid(p.phoneNumber)].filter(Boolean)
+    return candidates.some(c => idSet.has(c))
+}
+
+async function checkAdmin(conn, groupId, userId, altUserId) {
     try {
-        const groupMetadata = await conn.groupMetadata(groupId)
-        const participant = groupMetadata.participants.find(p => p.id === userId)
-        const botParticipant = groupMetadata.participants.find(p => p.id === conn.user.id)
+        const groupMetadata = await getGroupMetadataCached(conn, groupId)
+        const participants = Array.isArray(groupMetadata?.participants) ? groupMetadata.participants : []
+        const [userIds, botIds] = await Promise.all([
+            getUserIdentifiers(conn, userId, altUserId),
+            getBotIdentifiers(conn)
+        ])
+
+        const participant = participants.find(p => participantMatchesSet(p, userIds))
+        const botParticipant = participants.find(p => participantMatchesSet(p, botIds))
 
         return {
             isUserAdmin: participant?.admin === 'admin' || participant?.admin === 'superadmin',
-            isBotAdmin: botParticipant?.admin !== null,
-            participants: groupMetadata.participants
+            isBotAdmin: botParticipant?.admin === 'admin' || botParticipant?.admin === 'superadmin',
+            participants
         }
-    } catch (error) {
+    } catch {
         return { isUserAdmin: false, isBotAdmin: false, participants: [] }
     }
+}
+
+async function resolveParticipantForGroup(conn, groupId, targetJid) {
+    const normTarget = decodeJid(targetJid)
+    if (!normTarget || !groupId?.endsWith('@g.us')) return normTarget
+    try {
+        const meta = await getGroupMetadataCached(conn, groupId)
+        const participants = Array.isArray(meta?.participants) ? meta.participants : []
+        const targetIds = await getUserIdentifiers(conn, normTarget)
+        const found = participants.find(p => participantMatchesSet(p, targetIds))
+        if (found?.id) return decodeJid(found.id)
+    } catch {}
+    return normTarget
+}
+
+function isOwnerFromIds(idSet) {
+    if (!Array.isArray(global.owner)) return false
+    const owners = global.owner
+        .map(o => (Array.isArray(o) ? o[0] : o))
+        .filter(Boolean)
+        .map(o => String(o).trim())
+    for (const id of idSet) {
+        const rawUser = id.split('@')[0]
+        if (owners.includes(id) || owners.includes(rawUser)) return true
+    }
+    return false
 }
 
 function detectarEnlaces(texto) {
@@ -127,53 +224,56 @@ function detectarEnlaces(texto) {
 
 global.checkAdmin = checkAdmin
 global.detectarEnlaces = detectarEnlaces
+global.isSelfBot = isSelfBot
+global.resolveParticipantForGroup = resolveParticipantForGroup
+global.getUserIdentifiers = getUserIdentifiers
 
-async function resolveLidToPnJid(conn, chatJid, candidateJid) {
+async function resolveLidToPnJid(conn, chatJid, candidateJid, altJid) {
     const jid = decodeJid(candidateJid)
     if (!jid) return jid
-    if (jid.endsWith('@s.whatsapp.net')) return jid.split(':')[0] + '@s.whatsapp.net'
-    if (!jid.endsWith('@lid') || !chatJid?.endsWith('@g.us')) return jid
+    if (jid.endsWith('@s.whatsapp.net')) return jid
 
+    const normAlt = decodeJid(altJid)
+    if (normAlt && normAlt.endsWith('@s.whatsapp.net')) {
+        if (jid.endsWith('@lid')) lidCache.set(jid, normAlt)
+        return normAlt
+    }
+
+    if (!jid.endsWith('@lid')) return jid
     if (lidCache.has(jid)) return lidCache.get(jid)
 
     try {
-        let cached = groupMetadataCache.get(chatJid)
-        let meta = (cached && (Date.now() - cached.timestamp < metadataTTL)) ? cached.metadata : null
-
-        if (!meta) {
-            meta = await conn.groupMetadata(chatJid)
-            groupMetadataCache.set(chatJid, { metadata: meta, timestamp: Date.now() })
-        }
-
-        const participants = Array.isArray(meta?.participants) ? meta.participants : []
-
-        const found = participants.find(p => {
-            const pid = decodeJid(p?.id || '')
-            const plid = decodeJid(p?.lid || '')
-            return pid === jid || plid === jid
-        })
-
-        if (found) {
-            let realNumber = found.phoneNumber || (found.id.endsWith('@s.whatsapp.net') ? found.id : null)
-            if (realNumber) {
-                const finalPn = decodeJid(realNumber.includes('@') ? realNumber : `${realNumber}@s.whatsapp.net`).split(':')[0] + '@s.whatsapp.net'
+        const mappedPn = await conn?.signalRepository?.lidMapping?.getPNForLID(jid)
+        if (mappedPn) {
+            const finalPn = decodeJid(mappedPn)
+            if (finalPn.endsWith('@s.whatsapp.net')) {
                 lidCache.set(jid, finalPn)
                 return finalPn
             }
         }
+    } catch {}
 
-        const [onWa] = await conn.onWhatsApp(jid.split('@')[0])
-        if (onWa && onWa.exists) {
-            const fixed = decodeJid(onWa.jid).split(':')[0] + '@s.whatsapp.net'
-            lidCache.set(jid, fixed)
-            return fixed
-        }
+    if (chatJid?.endsWith('@g.us')) {
+        try {
+            const meta = await getGroupMetadataCached(conn, chatJid)
+            const participants = Array.isArray(meta?.participants) ? meta.participants : []
+            const found = participants.find(p => {
+                const pid = decodeJid(p?.id || '')
+                const plid = decodeJid(p?.lid || '')
+                return pid === jid || plid === jid
+            })
 
-    } catch (e) {}
-
-    if (jid.endsWith('@lid')) {
-        const forcePn = jid.split('@')[0] + '@s.whatsapp.net'
-        return forcePn
+            if (found) {
+                const realNumber = found.phoneNumber || (found.id?.endsWith('@s.whatsapp.net') ? found.id : null)
+                if (realNumber) {
+                    const finalPn = decodeJid(realNumber.includes('@') ? realNumber : `${realNumber}@s.whatsapp.net`)
+                    if (finalPn.endsWith('@s.whatsapp.net')) {
+                        lidCache.set(jid, finalPn)
+                        return finalPn
+                    }
+                }
+            }
+        } catch {}
     }
 
     return jid
@@ -185,7 +285,6 @@ const execPromise = promisify(exec)
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
-// 🔥 LIMPIAR Y RECREAR CARPETA TEMP AL ARRANCAR (evita límites de temporales)
 const tempDirPath = join(__dirname, 'temp')
 if (existsSync(tempDirPath)) {
     try {
@@ -206,7 +305,7 @@ const loadPlugins = (directory) => {
                 global.plugins[file] = readFileSync(fullPath, 'utf8')
             }
         }
-    } catch (e) {}
+    } catch {}
 }
 
 const commandsDir = join(__dirname, 'commands')
@@ -219,7 +318,6 @@ watch(commandsDir, { recursive: true }, (event, filename) => {
     }
 })
 
-// 🔥 LIMPIEZA MEJORADA DE TEMPORALES (temp + tmp)
 const cleanTmp = () => {
     const dirsToClean = [
         join(__dirname, 'temp'),
@@ -240,13 +338,12 @@ const cleanTmp = () => {
                     if (Date.now() - stat.mtimeMs > 300000) {
                         rmSync(path, { recursive: true, force: true })
                     }
-                } catch (e) {}
+                } catch {}
             })
-        } catch (e) {}
+        } catch {}
     })
 }
 
-// Ejecutar limpieza automática cada 5 minutos
 setInterval(cleanTmp, 5 * 60 * 1000)
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
@@ -260,8 +357,8 @@ async function isValidPhoneNumber(number) {
         } else if (num.startsWith('+52') && num[4] === '1') {
             num = num.replace('+52 1', '+52')
         }
-        return num.length > 10 
-    } catch (error) {
+        return num.length > 10
+    } catch {
         return false
     }
 }
@@ -272,7 +369,7 @@ global.db.write = () => {
     try {
         writeFileSync('./database.json', JSON.stringify(global.db.data, null, 2))
         return true
-    } catch (e) {
+    } catch {
         return false
     }
 }
@@ -281,7 +378,7 @@ try {
     if (existsSync('./database.json')) {
         global.db.data = JSON.parse(readFileSync('./database.json', 'utf-8'))
     }
-} catch (e) {
+} catch {
     global.db.data = { users: {}, chats: {}, settings: {}, mods: [] }
 }
 
@@ -290,68 +387,68 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     if (!conn || !msg || !msg.key) return
 
     const from = msg.key.remoteJid
+    if (!from) return
     const isGroup = from.endsWith('@g.us')
-    const sender = msg.key.participant || msg.key.remoteJid
+    const rawSender = isGroup ? (msg.key.participant || from) : from
+    const altSender = isGroup ? msg.key.participantAlt : msg.key.remoteJidAlt
+    const sender = decodeJid(rawSender)
+    const senderIds = await getUserIdentifiers(conn, sender, altSender)
+    const resolvedSender = await resolveLidToPnJid(conn, from, sender, altSender)
+    if (resolvedSender) senderIds.add(decodeJid(resolvedSender))
 
-    // 🔴 VERIFICAR SI EL USUARIO ESTÁ SILENCIADO (MUTE)
-    if (isGroup && global.db.data.mutedUsers && global.db.data.mutedUsers[sender]) {
-        const mutedInfo = global.db.data.mutedUsers[sender]
-        if (mutedInfo.groupId === from) {
-            await conn.sendMessage(from, { delete: msg.key })
+    if (isGroup && global.db.data.mutedUsers) {
+        const matchedMutedKey = [...senderIds].find(id => global.db.data.mutedUsers[id]?.groupId === from)
+        if (matchedMutedKey) {
+            try {
+                await conn.sendMessage(from, { delete: msg.key })
+            } catch {}
             return
         }
     }
 
-    // 🔴 DETECTAR LLAMADA GRUPAL (ANTI-CALL)
-if (isGroup && msg.message) {
-    const isCall = msg.message.callLogMessage || 
-                   msg.message.callLog || 
-                   (msg.message.protocolMessage && msg.message.protocolMessage.type === 13)
+    if (isGroup && msg.message) {
+        const isCall = msg.message.callLogMessage ||
+                       msg.message.callLog ||
+                       (msg.message.protocolMessage && msg.message.protocolMessage.type === 13)
 
-    if (isCall) {
-        // Verificar si anti-call está activado en este grupo
-        const antiCallEnabled = global.db.data.chats[from]?.antiCall || false
+        if (isCall) {
+            const antiCallEnabled = global.db.data.chats[from]?.antiCall || false
+            const caller = sender
+            const callerNumber = caller.split('@')[0]
+            const { isUserAdmin } = await checkAdmin(conn, from, caller, altSender)
 
-        const caller = sender
-        const callerNumber = caller.split('@')[0]
+            if (!isUserAdmin) {
+                try {
+                    await conn.sendMessage(from, { delete: msg.key })
+                } catch {}
 
-        // Verificar si quien llama es admin
-        const { isUserAdmin } = await checkAdmin(conn, from, caller)
-
-        if (!isUserAdmin) {
-            // Borrar el registro de llamada
-            try {
-                await conn.sendMessage(from, { delete: msg.key })
-            } catch (e) {}
-
-            // Si está activado, expulsar
-            if (antiCallEnabled) {
-                await conn.groupParticipantsUpdate(from, [caller], 'remove')
-                await conn.sendMessage(from, { 
-                    text: `> \`ANTI-CALL- ACTIVADO\` @${callerNumber} *Fuiste eliminado del grupo por intentar llamada grupal.*`,
-                    mentions: [caller]
-                })
+                if (antiCallEnabled) {
+                    const kickTarget = await resolveParticipantForGroup(conn, from, caller)
+                    await conn.groupParticipantsUpdate(from, [kickTarget], 'remove')
+                    await conn.sendMessage(from, {
+                        text: `> \`ANTI-CALL- ACTIVADO\` @${callerNumber} *Fuiste eliminado del grupo por intentar llamada grupal.*`,
+                        mentions: [caller]
+                    })
+                } else {
+                    await conn.sendMessage(from, {
+                        text: `⚠️ *LLAMADA DETECTADA*\n\n@${callerNumber} *las llamadas están prohibidas en este grupo.*\n\n> Un administrador puede activar el anti-llamada con .anticall on`,
+                        mentions: [caller]
+                    })
+                }
             } else {
-                // Si no está activado, solo advertir
-                await conn.sendMessage(from, { 
-                    text: `⚠️ *LLAMADA DETECTADA*\n\n@${callerNumber} *las llamadas están prohibidas en este grupo.*\n\n> Un administrador puede activar el anti-llamada con .anticall on`,
-                    mentions: [caller]
-                })
+                try {
+                    await conn.sendMessage(from, { delete: msg.key })
+                } catch {}
             }
-        } else {
-            // Si es admin, solo borrar el registro
-            try {
-                await conn.sendMessage(from, { delete: msg.key })
-            } catch (e) {}
+            return
         }
-        return // No procesar más el mensaje
     }
-}
 
-    const socketNumber = conn.user?.id?.split(':')[0]
+    const socketNumber = decodeJid(conn.user?.id || '').split('@')[0]
     const isMainBot = conn === global.mainConn
+    const botKey = decodeJid(conn.user?.id || '')
 
-    const prefixList = conn.isSocket ? ['!'] : (Array.isArray(global.prefix) ? global.prefix : [global.prefix || '!'])
+    const prefixList = conn.isSocket ? [conn.prefix || '!'] : (Array.isArray(global.prefix) ? global.prefix : [global.prefix || '!'])
     const usedPrefix = customPrefix || prefixList.find(p => {
         const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
         return body.startsWith(p)
@@ -359,7 +456,7 @@ if (isGroup && msg.message) {
 
     try {
         const pushName = msg.pushName || 'Usuario'
-        const realSender = decodeJid(sender)
+        const realSender = decodeJid(resolvedSender || sender)
 
         if (!global.db.data) global.db.data = { users: {}, chats: {}, settings: {}, mods: [] }
         if (!global.db.data.users) global.db.data.users = {}
@@ -368,14 +465,14 @@ if (isGroup && msg.message) {
         if (!global.db.data.cooldowns) global.db.data.cooldowns = {}
         if (!global.socketCooldown) global.socketCooldown = {}
 
-        if (typeof global.db.data.settings[conn.user.id] !== 'object') {
-            global.db.data.settings[conn.user.id] = {
+        if (typeof global.db.data.settings[botKey] !== 'object') {
+            global.db.data.settings[botKey] = {
                 onlyowner: false,
                 antiprivado: false
             }
         }
 
-        global.db.data.settings[conn.user.id].antiprivado = false
+        global.db.data.settings[botKey].antiprivado = false
 
         let user = global.db.data.users[realSender]
 
@@ -391,7 +488,8 @@ if (isGroup && msg.message) {
                 gender: 'Sin especificar',
                 stickerPack: '',
                 stickerAuthor: '',
-                partner: null
+                partner: null,
+                lastSeen: Date.now()
             }
         } else {
             if (pushName !== 'Usuario' && user.name !== pushName) {
@@ -407,12 +505,13 @@ if (isGroup && msg.message) {
             if (!('stickerPack' in user)) user.stickerPack = ''
             if (!('stickerAuthor' in user)) user.stickerAuthor = ''
             if (!('partner' in user)) user.partner = null
+            user.lastSeen = Date.now()
         }
 
         if (isGroup) {
             if (!global.db.data.chats[from]) {
                 global.db.data.chats[from] = {
-                    welcome: true, 
+                    welcome: true,
                     bye: true,
                     antilink: false,
                     economy: true,
@@ -423,11 +522,11 @@ if (isGroup && msg.message) {
             }
         }
 
-        const settings = global.db.data.settings[conn.user.id] || {}
+        const settings = global.db.data.settings[botKey] || {}
         const senderNumber = realSender.split('@')[0]
-        const isOwner = global.owner && global.owner.includes(senderNumber)
+        const isOwner = isOwnerFromIds(senderIds)
 
-        if (user && user.banned && !isOwner) return 
+        if (user && user.banned && !isOwner) return
         if (settings.onlyowner && !isOwner) return
         if (!isGroup && settings.antiprivado && !isOwner) return
 
@@ -440,7 +539,7 @@ if (isGroup && msg.message) {
                    (type === 'buttonsResponseMessage') ? msg.message.buttonsResponseMessage.selectedButtonId :
                    (type === 'listResponseMessage') ? msg.message.listResponseMessage.singleSelectReply.selectedRowId :
                    (type === 'templateButtonReplyMessage') ? msg.message.templateButtonReplyMessage.selectedId :
-                   (type === 'interactiveResponseMessage') ? JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson).id : 
+                   (type === 'interactiveResponseMessage') ? JSON.parse(msg.message.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson).id :
                    (msg.message[type]?.text || msg.message[type]?.caption || '')
 
         body = typeof body === 'string' ? body.trim() : ''
@@ -451,17 +550,18 @@ if (isGroup && msg.message) {
             const enlaces = detectarEnlaces(body)
 
             if (enlaces.length > 0) {
-                const { isUserAdmin } = await checkAdmin(conn, from, sender)
+                const { isUserAdmin } = await checkAdmin(conn, from, sender, altSender)
 
                 if (!isUserAdmin) {
                     await conn.sendMessage(from, { delete: msg.key })
 
-                    await conn.sendMessage(from, { 
-                        text: `> \`ANTI-LINK- ACTIVADO\` @${senderNumber} *Fuiste eliminado del grupo por mandar link*`,
+                    await conn.sendMessage(from, {
+                        text: `> \`ANTI-LINK- ACTIVADO\` @${sender.split('@')[0]} *Fuiste eliminado del grupo por mandar link*`,
                         mentions: [sender]
                     })
 
-                    await conn.groupParticipantsUpdate(from, [sender], 'remove')
+                    const kickTarget = await resolveParticipantForGroup(conn, from, sender)
+                    await conn.groupParticipantsUpdate(from, [kickTarget], 'remove')
 
                     return
                 }
@@ -485,10 +585,10 @@ if (isGroup && msg.message) {
                 return conn.sendMessage(from, { text: String(text) }, { quoted: msg })
             }
 
-            const isMod = isOwner || (global.db.data.mods && global.db.data.mods.includes(realSender))
+            const isMod = isOwner || (global.db.data.mods && [...senderIds].some(id => global.db.data.mods.includes(id)))
 
             if (isGroup && global.db.data.chats[from]?.modoadmin) {
-                const freshCheck = await checkAdmin(conn, from, sender)
+                const freshCheck = await checkAdmin(conn, from, sender, altSender)
                 if (!freshCheck.isUserAdmin && !isOwner) {
                     return
                 }
@@ -503,38 +603,44 @@ if (isGroup && msg.message) {
 
                 if (userStats.exp >= expRequired) {
                     userStats.level += 1
-                    userStats.exp = 0 
+                    userStats.exp = 0
                 }
             }
 
-            switch (command) {      
+            switch (command) {
                 default:
                     let commandFound = false
                     for (let i in global.plugins) {
                         try {
                             if (global.plugins[i].includes(`case '${command}':`) || global.plugins[i].includes(`case "${command}":`)) {
                                 const context = {
-                                    conn, from, sender, pushName, reply, isGroup, text, q, args,
+                                    conn, from, sender, altSender, senderIds, pushName, reply, isGroup, text, q, args,
                                     isOwner, isMod, msg, body, usedPrefix, commandText, command,
                                     realSender, senderNumber, settings, user, prefixList,
-                                    global, console, Buffer, process, decodeJid,
+                                    global, console, Buffer, process, decodeJid, jidNormalizedUser,
                                     resolveLidToPnJid: global.resolveLidToPnJid,
+                                    resolveParticipantForGroup: global.resolveParticipantForGroup,
+                                    getUserIdentifiers: global.getUserIdentifiers,
+                                    isSelfBot: global.isSelfBot,
                                     checkAdmin: global.checkAdmin,
                                     detectarEnlaces: global.detectarEnlaces,
                                     startSocket: global.startSocket,
-                                    downloadContentFromMessage: (await import('@whiskeysockets/baileys')).downloadContentFromMessage,
+                                    downloadContentFromMessage,
+                                    downloadMediaMessage,
                                     join, dirname, fs, __dirname,
                                     msToTime
                                 }
 
                                 const functionBody = `
                                     (async () => {
-                                        const { conn, from, sender, pushName, reply, isGroup, text, q, args,
+                                        const { conn, from, sender, altSender, senderIds, pushName, reply, isGroup, text, q, args,
                                                isOwner, isMod, msg, body, usedPrefix, commandText, command,
                                                realSender, senderNumber, settings, user, prefixList,
-                                               global, console, Buffer, process, decodeJid,
-                                               resolveLidToPnJid, checkAdmin, detectarEnlaces, startSocket,
-                                               join, dirname, fs, __dirname } = context
+                                               global, console, Buffer, process, decodeJid, jidNormalizedUser,
+                                               resolveLidToPnJid, resolveParticipantForGroup, getUserIdentifiers,
+                                               isSelfBot, checkAdmin, detectarEnlaces, startSocket,
+                                               downloadContentFromMessage, downloadMediaMessage,
+                                               join, dirname, fs, __dirname, msToTime } = context
                                         
                                         switch (command) {
                                             ${global.plugins[i]}
@@ -558,23 +664,23 @@ if (isGroup && msg.message) {
                     break
             }
         }
-    } catch (err) { 
-        console.error('Error en processMessage:', err) 
+    } catch (err) {
+        console.error('Error en processMessage:', err)
     }
     messageCache.set(msgId, Date.now())
 }
 
 async function startBot() {
-    console.log(chalk.blue.bold('\n C A R G A N D O .  .  .\n'));
+    console.log(chalk.blue.bold('\n C A R G A N D O .  .  .\n'))
     console.log(chalk.blue(`
       Killua | Wa Core
     created by EvoCore.js
-    `));
+    `))
 
     const lineM = '⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ 》'
-    const ramInGB = os.totalmem() / (1024 * 1024 * 1024);
-    const freeRamInGB = os.freemem() / (1024 * 1024 * 1024);
-    const currentTime = new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' });
+    const ramInGB = os.totalmem() / (1024 * 1024 * 1024)
+    const freeRamInGB = os.freemem() / (1024 * 1024 * 1024)
+    const currentTime = new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo' })
 
     console.log('')
     console.log(chalk.blue(`╭${lineM}`))
@@ -609,14 +715,16 @@ async function startBot() {
     console.log(chalk.blue(`╰${lineM}`))
 
     const { state, saveCreds } = await useMultiFileAuthState('Sessions')
-    const { version } = await fetchLatestBaileysVersion()
+    let version
+    try {
+        const waVer = await fetchLatestWaWebVersion()
+        if (waVer?.version) version = waVer.version
+    } catch {}
 
     let opcion
-    let methodCode = false
-    let methodCodeQR = false
-    let phoneNumber = ""
+    let phoneNumber = ''
 
-    if (!methodCodeQR && !methodCode && !fs.existsSync(`./Sessions/creds.json`)) {
+    if (!fs.existsSync('./Sessions/creds.json')) {
         do {
             console.log('')
             console.log(chalk.blue(`╭${lineM}`))
@@ -646,29 +754,34 @@ async function startBot() {
     console.info = () => {}
 
     const conn = makeWASocket({
-        version,
+        ...(version ? { version } : {}),
         logger: P({ level: 'silent' }),
-        printQRInTerminal: opcion === '1',
-        auth: { 
-            creds: state.creds, 
-            keys: makeCacheableSignalKeyStore(state.keys, P({ level: 'silent' })) 
+        auth: {
+            creds: state.creds,
+            keys: makeCacheableSignalKeyStore(state.keys, P({ level: 'silent' }))
         },
         browser: ['Ubuntu', 'Chrome', '121.0.6167.160'],
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
         markOnlineOnConnect: true,
-        keepAliveIntervalMs: 30000, 
+        keepAliveIntervalMs: 30000,
         defaultQueryTimeoutMs: 0,
         connectTimeoutMs: 60000,
         retryRequestDelayMs: 500,
         generateHighQualityLinkPreview: true,
-        msgRetryCounterCache
+        msgRetryCounterCache,
+        userDevicesCache,
+        cachedGroupMetadata: async (jid) => groupCache.get(jid),
+        getMessage: async () => undefined
     })
     global.mainConn = conn
 
-    setInterval(async () => {
+    if (presenceInterval) clearInterval(presenceInterval)
+    presenceInterval = setInterval(async () => {
         if (conn.user) {
-            await conn.sendPresenceUpdate('available')
+            try {
+                await conn.sendPresenceUpdate('available')
+            } catch {}
         }
     }, 60000)
 
@@ -691,11 +804,11 @@ async function startBot() {
                 resolve(jid.split('@')[0])
             }
         })
-        else v = jid === '0@s.whatsapp.net' ? { jid, name: 'WhatsApp' } : jid === decodeJid(conn.user?.id) ? conn.user : (global.db.data.users[jid] || {})
+        else v = jid === '0@s.whatsapp.net' ? { jid, name: 'WhatsApp' } : (jid === decodeJid(conn.user?.id) || jid === decodeJid(conn.user?.lid)) ? conn.user : (global.db.data.users[jid] || {})
         return (withoutContact ? '' : v.name) || v.subject || v.verifiedName || (typeof jid === 'string' ? jid.split('@')[0] : '')
     }
 
-    if (!fs.existsSync(`./Sessions/creds.json`) && opcion === '2') {
+    if (!fs.existsSync('./Sessions/creds.json') && opcion === '2') {
         if (!conn.authState.creds.registered) {
             let addNumber
             console.log(chalk.bold.blueBright('\n\n 🪵 Por favor, Ingrese el número de WhatsApp.'))
@@ -708,17 +821,21 @@ async function startBot() {
 
             addNumber = phoneNumber.replace(/\D/g, '')
             setTimeout(async () => {
-                let codeBot = await conn.requestPairingCode(addNumber)
-                codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot
-                console.log('')
-                console.log(chalk.blue(`╭${lineM}`))
-                console.log(chalk.blue(`┊ ${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
-                console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('        ⚡️ CÓDIGO GENERADO        ')}`))
-                console.log(chalk.blue(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
-                console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Número: ${addNumber}`)}`))
-                console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Código: ${codeBot}`)}`))
-                console.log(chalk.blue(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
-                console.log(chalk.blue(`╰${lineM}`))
+                try {
+                    let codeBot = await conn.requestPairingCode(addNumber)
+                    codeBot = codeBot.match(/.{1,4}/g)?.join('-') || codeBot
+                    console.log('')
+                    console.log(chalk.blue(`╭${lineM}`))
+                    console.log(chalk.blue(`┊ ${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
+                    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('        ⚡️ CÓDIGO GENERADO        ')}`))
+                    console.log(chalk.blue(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
+                    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Número: ${addNumber}`)}`))
+                    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Código: ${codeBot}`)}`))
+                    console.log(chalk.blue(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
+                    console.log(chalk.blue(`╰${lineM}`))
+                } catch (e) {
+                    console.error(chalk.red('Error generando código de vinculación:'), e.message)
+                }
             }, 1000)
         }
     }
@@ -736,9 +853,15 @@ async function startBot() {
                 console.error(e)
             }
         })
-    })       
+    })
 
-    conn.ev.on('connection.update', (u) => {
+    conn.ev.on('connection.update', async (u) => {
+        if (u.qr && opcion === '1') {
+            try {
+                console.log(await qrcode.toString(u.qr, { type: 'terminal', small: true }))
+            } catch {}
+        }
+
         if (u.connection === 'open') {
             global.mainConn = conn
             console.log(chalk.cyan(`🌱 ${global.botName} conectado correctamente`))
@@ -746,6 +869,10 @@ async function startBot() {
         }
 
         if (u.connection === 'close') {
+            if (presenceInterval) {
+                clearInterval(presenceInterval)
+                presenceInterval = null
+            }
             const statusCode = new Boom(u.lastDisconnect?.error)?.output?.statusCode
             console.log(chalk.white('Desconectado - Código:', statusCode))
 
@@ -770,13 +897,13 @@ async function startBot() {
             }
         }
     })
-} 
+}
 
 function msToTime(duration) {
     let seconds = Math.floor((duration / 1000) % 60)
     let minutes = Math.floor((duration / (1000 * 60)) % 60)
-    return minutes > 0 
-        ? `${minutes} m y ${seconds} s` 
+    return minutes > 0
+        ? `${minutes} m y ${seconds} s`
         : `${seconds} s`
 }
 
