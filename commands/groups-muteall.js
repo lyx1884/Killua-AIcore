@@ -4,12 +4,11 @@ case 'muteall': {
 
     if (!isGroup) return reply('*Este comando solo funciona en grupos*')
 
-    const userAdminStatus = await checkAdmin(conn, from, sender)
+    const userAdminStatus = await checkAdmin(conn, from, sender, altSender)
     const isAdmin = userAdminStatus.isUserAdmin
-    const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
-    if (!isAdmin && !isCreatorGlobal) {
-        return reply('*Solo los \`administradores\` del grupo o el \`creador\`pueden usar este comando*')
+    if (!isAdmin && !isOwner) {
+        return reply('*Solo los `administradores` del grupo o el `creador`pueden usar este comando*')
     }
 
     await conn.sendMessage(from, { react: { text: '📥', key: msg.key } })
@@ -27,9 +26,9 @@ case 'muteall': {
     let allMentions = []
 
     for (const participant of participants) {
-        const participantId = participant.id
+        const participantId = decodeJid(participant.id)
         const isParticipantAdmin = participant.admin === 'admin' || participant.admin === 'superadmin'
-        const isBotItself = participantId === conn.user.id
+        const isBotItself = await isSelfBot(conn, participantId)
 
         allMentions.push(participantId)
 
@@ -42,22 +41,18 @@ case 'muteall': {
         }
 
         if (!global.db.data.mutedUsers) global.db.data.mutedUsers = {}
-        
-        if (!global.db.data.mutedUsers[participantId]) {
-            global.db.data.mutedUsers[participantId] = {
-                groupId: from,
-                mutedAt: Date.now(),
-                mutedBy: sender
-            }
-            mutedCount++
-        } else if (global.db.data.mutedUsers[participantId].groupId !== from) {
-            global.db.data.mutedUsers[participantId] = {
-                groupId: from,
-                mutedAt: Date.now(),
-                mutedBy: sender
-            }
-            mutedCount++
+
+        const pIds = await getUserIdentifiers(conn, participantId, participant.phoneNumber || participant.lid)
+        const alreadyMuted = [...pIds].some(id => global.db.data.mutedUsers[id]?.groupId === from)
+        const muteEntry = {
+            groupId: from,
+            mutedAt: Date.now(),
+            mutedBy: sender
         }
+        for (const id of pIds) {
+            global.db.data.mutedUsers[id] = muteEntry
+        }
+        if (!alreadyMuted) mutedCount++
     }
 
     global.db.write()
@@ -84,9 +79,9 @@ case 'muteall': {
 
     // Agregar menciones de todos los miembros
     for (const participant of participants) {
-        const participantId = participant.id
+        const participantId = decodeJid(participant.id)
         const isParticipantAdmin = participant.admin === 'admin' || participant.admin === 'superadmin'
-        const isBotItself = participantId === conn.user.id
+        const isBotItself = await isSelfBot(conn, participantId)
         
         if (isParticipantAdmin) {
             mensaje += `┃ 👑 @${participantId.split('@')[0]}\n`
