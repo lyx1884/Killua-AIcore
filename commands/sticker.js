@@ -22,7 +22,8 @@ case 's': {
 
     try {
         if (!isGroup) return
-        const quoted = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage
+        const ctxInfo = msg.message?.extendedTextMessage?.contextInfo
+        const quoted = ctxInfo?.quotedMessage
         const isImage = msg.message?.imageMessage || quoted?.imageMessage
         const isVideo = msg.message?.videoMessage || quoted?.videoMessage
         const isSticker = msg.message?.stickerMessage || quoted?.stickerMessage
@@ -38,7 +39,16 @@ case 's': {
             }
         }
 
-        const messageToDownload = quoted ? { message: quoted } : msg
+        const messageToDownload = quoted
+            ? {
+                key: {
+                    remoteJid: from,
+                    id: ctxInfo?.stanzaId || msg.key.id,
+                    ...(ctxInfo?.participant ? { participant: ctxInfo.participant } : {})
+                },
+                message: quoted
+            }
+            : msg
         const buffer = await downloadMediaMessage(
             messageToDownload,
             'buffer',
@@ -48,8 +58,9 @@ case 's': {
 
         let [customPack, customAuthor] = q.split('/') 
 
-        const userPack = customPack ? customPack.trim() : (global.db.data.users[sender]?.stickerPack || global.packname)
-        const userAuthor = customAuthor ? customAuthor.trim() : (global.db.data.users[sender]?.stickerAuthor || global.dev)
+        const targetUser = global.db.data.users[realSender] || global.db.data.users[sender]
+        const userPack = customPack ? customPack.trim() : (targetUser?.stickerPack || global.packname)
+        const userAuthor = customAuthor ? customAuthor.trim() : (targetUser?.stickerAuthor || global.dev)
 
         const stQuality = isVideo ? 20 : 50
         const sticker = new Sticker(buffer, {
