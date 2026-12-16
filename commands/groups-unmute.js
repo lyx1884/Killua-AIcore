@@ -2,14 +2,13 @@
 case 'unmute': {
     const desc = 'Quita el silencio a un miembro'
 
-    if (!isGroup) return reply('*Este comando solo funciona en \`grupos\`')
+    if (!isGroup) return reply('*Este comando solo funciona en `grupos`')
 
-    const userAdminStatus = await checkAdmin(conn, from, sender)
+    const userAdminStatus = await checkAdmin(conn, from, sender, altSender)
     const isAdmin = userAdminStatus.isUserAdmin
-    const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
-    if (!isAdmin && !isCreatorGlobal) {
-        return reply('*Solo los* \`administradores\` *del grupo o el* \`creador\` *pueden usar este comando*')
+    if (!isAdmin && !isOwner) {
+        return reply('*Solo los* `administradores` *del grupo o el* `creador` *pueden usar este comando*')
     }
 
     let target = null
@@ -25,15 +24,23 @@ case 'unmute': {
         target = mentionedJid[0]
     } else if (args[0]) {
         let number = args[0].replace(/\D/g, '')
-        target = `${number}@s.whatsapp.net`
+        if (number) target = `${number}@s.whatsapp.net`
     }
 
     if (!target) return reply('❕️ *Menciona al usuario o responde a su mensaje*')
     if (!target.includes('@')) target = `${target}@s.whatsapp.net`
+    target = await resolveParticipantForGroup(conn, from, target)
 
-    if (global.db.data.mutedUsers && global.db.data.mutedUsers[target]) {
-        delete global.db.data.mutedUsers[target]
-        global.db.write()
+    if (global.db.data.mutedUsers) {
+        const targetIds = await getUserIdentifiers(conn, target)
+        let changed = false
+        for (const id of targetIds) {
+            if (global.db.data.mutedUsers[id]) {
+                delete global.db.data.mutedUsers[id]
+                changed = true
+            }
+        }
+        if (changed) global.db.write()
     }
 
     await conn.sendMessage(from, {
