@@ -46,7 +46,7 @@ case 'kick': {
         for (let user of usersToKick) {
             await conn.groupParticipantsUpdate(from, [user], 'remove')
         }
-        await reply(`> 🟢 *$usersToKick.length} usuario(s) expulsado(s)*`)
+        await reply(`> 🟢 *${usersToKick.length} usuario(s) expulsado(s)*`)
     } catch (e) {
         reply(`> *✐ Error:* ${e.message}`)
     }
