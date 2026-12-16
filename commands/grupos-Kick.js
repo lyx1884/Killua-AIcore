@@ -2,25 +2,11 @@
 case 'kick': {
     const desc = 'Expulsar miembros del grupo'
 
-    // Función checkAdmin local
-    const checkAdmin = async (conn, groupId, userId) => {
-        try {
-            const groupMetadata = await conn.groupMetadata(groupId)
-            const participant = groupMetadata.participants.find(p => p.id === userId)
-            return {
-                isUserAdmin: participant?.admin === 'admin' || participant?.admin === 'superadmin',
-                isBotAdmin: groupMetadata.participants.find(p => p.id === conn.user.id)?.admin !== null
-            }
-        } catch {
-            return { isUserAdmin: false, isBotAdmin: false }
-        }
-    }
+    if (!isGroup) return reply('> Este comando solo funciona en `Grupos`')
 
-    if (!isGroup) return reply('> Este comando solo funciona en \`Grupos\`')
-
-    const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
-    if (!isUserAdmin) return reply('> Solo \`administradores\` pueden usar este comando')
-    if (!isBotAdmin) return reply('> Necesito ser \`admin\` para expulsar miembros')
+    const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender, altSender)
+    if (!isUserAdmin) return reply('> Solo `administradores` pueden usar este comando')
+    if (!isBotAdmin) return reply('> Necesito ser `admin` para expulsar miembros')
 
     let usersToKick = []
 
@@ -32,19 +18,26 @@ case 'kick': {
     else if (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.length > 0) {
         usersToKick = msg.message.extendedTextMessage.contextInfo.mentionedJid
     }
-    else {
-        return reply('*Responde* al \`mensaje\` o \`menciona\` a la persona que quieres expulsar')
+    else if (args[0]) {
+        const number = args[0].replace(/\D/g, '')
+        if (number) usersToKick = [`${number}@s.whatsapp.net`]
+    }
+
+    if (usersToKick.length === 0) {
+        return reply('*Responde* al `mensaje` o `menciona` a la persona que quieres expulsar')
     }
 
     // Verificar que no sea el bot
-    const botId = conn.user.id.split(':')[0] + '@s.whatsapp.net'
-    if (usersToKick.includes(botId)) {
-        return reply('*No puedo expulsarme a mí mismo*')
+    for (let user of usersToKick) {
+        if (await isSelfBot(conn, user)) {
+            return reply('*No puedo expulsarme a mí mismo*')
+        }
     }
 
     try {
         for (let user of usersToKick) {
-            await conn.groupParticipantsUpdate(from, [user], 'remove')
+            const targetJid = await resolveParticipantForGroup(conn, from, user)
+            await conn.groupParticipantsUpdate(from, [targetJid], 'remove')
         }
         await reply(`> 🟢 *${usersToKick.length} usuario(s) expulsado(s)*`)
     } catch (e) {
