@@ -2,24 +2,10 @@
 case 'clean': {
     const desc = 'Elimina miembros inactivos'
 
-    // Función checkAdmin local
-    const checkAdmin = async (conn, groupId, userId) => {
-        try {
-            const groupMetadata = await conn.groupMetadata(groupId)
-            const participant = groupMetadata.participants.find(p => p.id === userId)
-            return {
-                isUserAdmin: participant?.admin === 'admin' || participant?.admin === 'superadmin',
-                isBotAdmin: groupMetadata.participants.find(p => p.id === conn.user.id)?.admin !== null
-            }
-        } catch {
-            return { isUserAdmin: false, isBotAdmin: false }
-        }
-    }
+    if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
 
-    if (!isGroup) return reply('*Este comando solo funciona en* \`grupos\`')
-
-    const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
-    if (!isUserAdmin) return reply('> Solo \`administradores\` pueden usar este comando')
+    const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender, altSender)
+    if (!isUserAdmin) return reply('> Solo `administradores` pueden usar este comando')
     if (!isBotAdmin) return reply('*Necesito ser admin para usar este comando*')
 
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
@@ -34,16 +20,18 @@ case 'clean': {
 
     for (const p of participants) {
         if (p.admin !== null) continue
+        if (await isSelfBot(conn, p.id)) continue
 
         try {
             // Verificar última interacción (esto requiere que tengas un registro)
             let inactivo = true
-            
-            if (global.db.data?.users?.[p.id]?.lastSeen) {
-                const ultimaVez = global.db.data.users[p.id].lastSeen
-                if (ahora - ultimaVez < dosDias) {
-                    inactivo = false
-                }
+            const candidateKeys = [decodeJid(p.id), decodeJid(p.phoneNumber), decodeJid(p.lid)].filter(Boolean)
+            const ultimaVez = candidateKeys
+                .map(k => global.db.data?.users?.[k]?.lastSeen)
+                .find(v => typeof v === 'number')
+
+            if (ultimaVez && (ahora - ultimaVez < dosDias)) {
+                inactivo = false
             }
 
             if (inactivo) {
