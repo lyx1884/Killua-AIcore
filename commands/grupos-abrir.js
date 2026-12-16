@@ -2,22 +2,9 @@
 case 'open': {
     const desc = 'Abrir el grupo (todos pueden enviar)'
 
-    const checkAdmin = async (conn, groupId, userId) => {
-        try {
-            const groupMetadata = await conn.groupMetadata(groupId)
-            const participant = groupMetadata.participants.find(p => p.id === userId)
-            return {
-                isUserAdmin: participant?.admin === 'admin' || participant?.admin === 'superadmin',
-                isBotAdmin: groupMetadata.participants.find(p => p.id === conn.user.id)?.admin !== null
-            }
-        } catch {
-            return { isUserAdmin: false, isBotAdmin: false }
-        }
-    }
+    if (!isGroup) return reply('*Este comando solo funciona en* `Grupos`')
 
-    if (!isGroup) return reply('*Este comando solo funciona en* \`Grupos\`')
-
-    const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender)
+    const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender, altSender)
     if (!isUserAdmin) return reply('> Solo \`administradores\` pueden usar este comando')
     if (!isBotAdmin) return reply('> Necesito ser \`admin\` para abrir el grupo')
 
