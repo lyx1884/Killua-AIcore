@@ -8,19 +8,13 @@ case 'stickeraudio': {
     const baileys = await import('@whiskeysockets/baileys')
     const {
         downloadMediaMessage,
-        normalizeMessageContent,
-        proto,
-        prepareWAMessageMedia,
-        generateWAMessageFromContent
+        normalizeMessageContent
     } = baileys
     const stickerPkg = await import('wa-sticker-formatter')
     const { Sticker, StickerTypes } = stickerPkg
     const { spawn } = await import('child_process')
-    const cryptoMod = await import('crypto')
     const pinoMod = await import('pino')
     const P = pinoMod.default || pinoMod
-
-    global.__audioStickerPatched = global.__audioStickerPatched || false
 
     const MAX_DURACION_SEG = 11
 
@@ -51,113 +45,6 @@ case 'stickeraudio': {
             if (!unwrapped) break
         }
         return cur
-    }
-
-    const parchearProtoAudioSticker = () => {
-        if (global.__audioStickerPatched) return
-        const Message = proto?.Message
-        const StickerMessage = proto?.Message?.StickerMessage
-        const AudioMessage = proto?.Message?.AudioMessage
-        if (!Message || !StickerMessage || !AudioMessage) return
-
-        if (!StickerMessage.__audioStickerPatchedV4) {
-            const origStkEncode = StickerMessage.encode.bind(StickerMessage)
-            const origStkFrom = StickerMessage.fromObject.bind(StickerMessage)
-            const origStkTo = StickerMessage.toObject.bind(StickerMessage)
-
-            let nativoAudio = false
-            try {
-                const probe = origStkEncode({ audioMessage: { mimetype: 'audio/ogg; codecs=opus' } }).finish()
-                nativoAudio = Boolean(probe && probe.length > 0)
-            } catch {}
-
-            if (!nativoAudio) {
-                StickerMessage.fromObject = function (object) {
-                    const m = origStkFrom(object)
-                    if (object && typeof object === 'object') {
-                        if (object.__field24 != null) m.__field24 = Number(object.__field24)
-                        if (object.emojis != null) m.emojis = String(object.emojis)
-                        if (object.audioMessage != null) {
-                            m.audioMessage = AudioMessage.fromObject(object.audioMessage)
-                        }
-                    }
-                    return m
-                }
-
-                StickerMessage.toObject = function (message, options) {
-                    const obj = origStkTo(message, options)
-                    if (message && typeof message === 'object') {
-                        if (message.__field24 != null) obj.__field24 = message.__field24
-                        if (message.emojis != null) obj.emojis = message.emojis
-                        if (message.audioMessage != null) {
-                            obj.audioMessage = AudioMessage.toObject(message.audioMessage, options)
-                        }
-                    }
-                    return obj
-                }
-
-                StickerMessage.encode = function (message, writer) {
-                    writer = origStkEncode(message, writer)
-                    if (message && typeof message === 'object') {
-                        if (message.__field24 != null) {
-                            writer.uint32(192).uint32(Number(message.__field24))
-                        }
-                        if (message.emojis != null) {
-                            writer.uint32(202).string(String(message.emojis))
-                        }
-                        if (message.audioMessage != null) {
-                            AudioMessage.encode(message.audioMessage, writer.uint32(210).fork()).ldelim()
-                        }
-                    }
-                    return writer
-                }
-            }
-
-            StickerMessage.__audioStickerPatchedV4 = true
-        }
-
-        if (!Message.__audioStickerPatchedV4) {
-            const origMsgEncode = Message.encode.bind(Message)
-            const origMsgFrom = Message.fromObject.bind(Message)
-            const origMsgTo = Message.toObject.bind(Message)
-
-            Message.fromObject = function (object) {
-                const m = origMsgFrom(object)
-                if (object && typeof object === 'object' && object.audioStickerMessage != null) {
-                    const inner = object.audioStickerMessage.message || object.audioStickerMessage
-                    m.audioStickerMessage = {
-                        message: Message.fromObject(inner)
-                    }
-                }
-                return m
-            }
-
-            Message.toObject = function (message, options) {
-                const obj = origMsgTo(message, options)
-                if (message && typeof message === 'object' && message.audioStickerMessage != null) {
-                    const inner = message.audioStickerMessage.message || message.audioStickerMessage
-                    obj.audioStickerMessage = {
-                        message: Message.toObject(inner, options)
-                    }
-                }
-                return obj
-            }
-
-            Message.encode = function (message, writer) {
-                writer = origMsgEncode(message, writer)
-                if (message && typeof message === 'object' && message.audioStickerMessage != null) {
-                    const inner = message.audioStickerMessage.message || message.audioStickerMessage
-                    const w134 = writer.uint32(1074).fork()
-                    Message.encode(inner, w134.uint32(10).fork()).ldelim()
-                    w134.ldelim()
-                }
-                return writer
-            }
-
-            Message.__audioStickerPatchedV4 = true
-        }
-
-        global.__audioStickerPatched = true
     }
 
     const extraerAudioOpusMemoria = (inputBuffer, duracion = MAX_DURACION_SEG) => {
@@ -364,65 +251,15 @@ case 'stickeraudio': {
 
         const opusBuffer = await extraerAudioOpusMemoria(rawAudioBuffer, duracionSeg)
 
-        parchearProtoAudioSticker()
-
-        const [stickerMedia, audioMedia] = await Promise.all([
-            prepareWAMessageMedia(
-                { sticker: stickerBuffer },
-                { upload: conn.waUploadToServer }
-            ),
-            prepareWAMessageMedia(
-                { audio: opusBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: true },
-                { upload: conn.waUploadToServer, mediaTypeOverride: 'ptt' }
-            )
-        ])
-
-        const am = audioMedia.audioMessage
-        const audioObj = {
-            url: am.url,
-            mimetype: 'audio/ogg; codecs=opus',
-            fileSha256: am.fileSha256,
-            fileLength: am.fileLength,
-            seconds: duracionSeg,
-            mediaKey: am.mediaKey,
-            fileEncSha256: am.fileEncSha256,
-            directPath: am.directPath,
-            mediaKeyTimestamp: am.mediaKeyTimestamp
-        }
-
-        const stickerMsgObj = {
-            ...stickerMedia.stickerMessage,
-            mimetype: 'image/webp',
-            width: 512,
-            height: 512,
-            isAnimated: esAnimado,
-            stickerSentTs: Date.now(),
-            isAvatar: false,
-            isAiSticker: false,
-            isLottie: false,
-            __field24: 0,
-            emojis: '🔊',
-            audioMessage: audioObj
-        }
-
-        const waMsg = generateWAMessageFromContent(
+        await conn.sendMessage(
             from,
             {
-                messageContextInfo: {
-                    messageSecret: cryptoMod.randomBytes(32)
-                },
-                audioStickerMessage: {
-                    message: {
-                        stickerMessage: stickerMsgObj
-                    }
-                }
+                sticker: stickerBuffer,
+                sound: opusBuffer,
+                isAnimated: esAnimado
             },
-            { userJid: conn.user?.id }
+            { quoted: msg }
         )
-
-        await conn.relayMessage(from, waMsg.message, {
-            messageId: waMsg.key.id
-        })
 
         await reaccionar('✔️')
     } catch (e) {
