@@ -5,17 +5,16 @@ case 'setprefixbot': {
     const newPrefix = args[0]
     if (newPrefix.length > 2) return reply('❌ *El prefijo no puede tener más de 2 caracteres*')
 
-    const senderNumber = sender.split('@')[0].split(':')[0]
-    const botNumber = conn.user?.id?.split('@')[0].split(':')[0] || ''
+    const resolvedSenderNumber = realSender.split('@')[0].split(':')[0]
+    const botNumber = decodeJid(conn.user?.id || '').split('@')[0]
 
-    const isGlobalOwner = global.owner ? global.owner.some(owner => (Array.isArray(owner) ? owner[0] : owner).toString().split('@')[0].split(':')[0] === senderNumber) : false
-    const isBotCreator = typeof isCreator !== 'undefined' ? isCreator : isGlobalOwner
+    const isBotCreator = typeof isCreator !== 'undefined' ? isCreator : isOwner
 
     const targetNumberArg = args[1] ? args[1].replace(/\D/g, '') : null
 
     if (isBotCreator) {
         if (targetNumberArg) {
-            const target = (global.conns || []).find(c => c?.user?.id && c.user.id.split('@')[0].split(':')[0] === targetNumberArg)
+            const target = (global.conns || []).find(c => c?.user?.id && decodeJid(c.user.id).split('@')[0] === targetNumberArg)
             if (!target) return reply(`❌ *No se encontró un sub bot activo con el número ${targetNumberArg}*`)
             target.prefix = newPrefix
             fs.mkdirSync(join(process.cwd(), 'Sockets-Sessions', targetNumberArg), { recursive: true })
@@ -25,7 +24,7 @@ case 'setprefixbot': {
             if (!global.conns || global.conns.length === 0) return reply('❌ *No hay sub bots activos*')
             for (let c of global.conns) {
                 if (!c?.user?.id) continue
-                const subNum = c.user.id.split('@')[0].split(':')[0]
+                const subNum = decodeJid(c.user.id).split('@')[0]
                 c.prefix = newPrefix
                 fs.mkdirSync(join(process.cwd(), 'Sockets-Sessions', subNum), { recursive: true })
                 fs.writeFileSync(join(process.cwd(), 'Sockets-Sessions', subNum, 'prefix.json'), JSON.stringify({ prefix: newPrefix }))
@@ -39,17 +38,21 @@ case 'setprefixbot': {
         targetSocket = conn
     } else {
         if (targetNumberArg) {
-            targetSocket = (global.conns || []).find(c => c?.user?.id && c.user.id.split('@')[0].split(':')[0] === targetNumberArg)
+            targetSocket = (global.conns || []).find(c => c?.user?.id && decodeJid(c.user.id).split('@')[0] === targetNumberArg)
             if (!targetSocket) return reply(`❌ *No se encontró un sub bot activo con el número ${targetNumberArg}*`)
         } else {
-            targetSocket = (global.conns || []).find(c => c?.user?.id && c.user.id.split('@')[0].split(':')[0] === senderNumber)
+            targetSocket = (global.conns || []).find(c => {
+                if (!c?.user) return false
+                const cIds = [decodeJid(c.user.id), decodeJid(c.user.lid)].filter(Boolean)
+                return cIds.some(cid => senderIds.has(cid) || cid.split('@')[0] === resolvedSenderNumber)
+            })
         }
     }
 
     if (!targetSocket) return reply('❌ *No tienes un sub bot activo*\nUsa .code para crear uno')
 
-    const socketNumber = targetSocket.user.id.split('@')[0].split(':')[0]
-    const isSubOwner = socketNumber === senderNumber || botNumber === senderNumber
+    const socketNumber = decodeJid(targetSocket.user.id).split('@')[0]
+    const isSubOwner = (await isSelfBot(targetSocket, sender)) || socketNumber === resolvedSenderNumber || botNumber === resolvedSenderNumber
 
     if (!isSubOwner) return reply('❌ *Solo el dueño de este sub bot puede cambiar su prefijo.*')
 
