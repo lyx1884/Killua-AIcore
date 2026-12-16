@@ -4,12 +4,11 @@ case 'unmuteall': {
 
     if (!isGroup) return reply('*Este comando solo funciona en \`grupos\`')
 
-    const userAdminStatus = await checkAdmin(conn, from, sender)
+    const userAdminStatus = await checkAdmin(conn, from, sender, altSender)
     const isAdmin = userAdminStatus.isUserAdmin
-    const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
-    if (!isAdmin && !isCreatorGlobal) {
-        return reply('*Solo los \`administradores\` del grupo o el \`creador\` pueden usar este comando*')
+    if (!isAdmin && !isOwner) {
+        return reply('*Solo los `administradores` del grupo o el `creador` pueden usar este comando*')
     }
 
     if (!global.db.data.mutedUsers) {
