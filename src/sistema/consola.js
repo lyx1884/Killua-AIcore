@@ -49,7 +49,7 @@ export default async function printLog(m, conn) {
   console.log('')
   console.log(colors.border(`╭${lineM}`))
   console.log(colors.border(`┊ ${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
-  console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('       💻 K I L L U A - C O N S O L A 💻        ')}`))
+  console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('       💻 C O N S O L A 💻        ')}`))
   console.log(colors.border(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
   console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.gray(`Bot: ${me} ~ ${botName}`)}`))
   console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.gray(`Bot Link: wa.me/${me}`)}`))
