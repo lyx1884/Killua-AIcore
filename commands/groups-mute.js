@@ -1,17 +1,15 @@
 case 'mute': {
     if (!isGroup) return reply('🕷 *Este comando solo funciona en grupos*')
 
-    const userAdminStatus = await checkAdmin(conn, from, sender)
+    const userAdminStatus = await checkAdmin(conn, from, sender, altSender)
     const isAdmin = userAdminStatus.isUserAdmin
-    const isCreatorGlobal = global.owner && global.owner.some(o => sender.includes(o[0]))
 
-    if (!isAdmin && !isCreatorGlobal) {
-        return reply('*Solo los \`administradores\` del grupo o el \`creador\` pueden usar este comando*')
+    if (!isAdmin && !isOwner) {
+        return reply('*Solo los `administradores` del grupo o el `creador` pueden usar este comando*')
     }
 
-    const botStatus = await checkAdmin(conn, from, conn.user.id)
-    if (!botStatus.isBotAdmin) {
-        return reply('*El bot necesita ser \`administrador\` del grupo para usar este comando*')
+    if (!userAdminStatus.isBotAdmin) {
+        return reply('*El bot necesita ser `administrador` del grupo para usar este comando*')
     }
 
     let target = null
@@ -27,7 +25,7 @@ case 'mute': {
         target = mentionedJid[0]
     } else if (args[0]) {
         let number = args[0].replace(/\D/g, '')
-        target = `${number}@s.whatsapp.net`
+        if (number) target = `${number}@s.whatsapp.net`
     }
 
     if (!target) {
@@ -35,11 +33,12 @@ case 'mute': {
     }
 
     if (!target.includes('@')) target = `${target}@s.whatsapp.net`
-    if (target === conn.user.id) return reply('*No puedo silenciarme a mí mismo...*')
+    target = await resolveParticipantForGroup(conn, from, target)
+    if (await isSelfBot(conn, target)) return reply('*No puedo silenciarme a mí mismo...*')
 
     const targetAdminStatus = await checkAdmin(conn, from, target)
     if (targetAdminStatus.isUserAdmin) {
-        return reply('*No puedes silenciar a un \`administrador\` del grupo*')
+        return reply('*No puedes silenciar a un `administrador` del grupo*')
     }
 
     // 🔴 VALIDACIÓN DEL CREADOR ELIMINADA - Comenta estas líneas
@@ -47,10 +46,14 @@ case 'mute': {
     // if (isTargetCreator) return reply('❗️ *No puedes silenciar al creador del bot*')
 
     if (!global.db.data.mutedUsers) global.db.data.mutedUsers = {}
-    global.db.data.mutedUsers[target] = {
+    const targetIds = await getUserIdentifiers(conn, target)
+    const muteEntry = {
         groupId: from,
         mutedAt: Date.now(),
         mutedBy: sender
+    }
+    for (const id of targetIds) {
+        global.db.data.mutedUsers[id] = muteEntry
     }
     global.db.write()
 
