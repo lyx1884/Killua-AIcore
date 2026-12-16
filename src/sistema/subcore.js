@@ -5,12 +5,13 @@
  # ------------√ ×------------
 */
 
-import { 
-    makeWASocket, 
-    useMultiFileAuthState, 
-    fetchLatestBaileysVersion, 
-    DisconnectReason, 
-    makeCacheableSignalKeyStore
+import {
+    makeWASocket,
+    useMultiFileAuthState,
+    fetchLatestWaWebVersion,
+    DisconnectReason,
+    makeCacheableSignalKeyStore,
+    jidNormalizedUser
 } from '@whiskeysockets/baileys'
 import P from 'pino'
 import chalk from 'chalk'
@@ -19,13 +20,20 @@ import fs from 'fs'
 import { join } from 'path'
 import NodeCache from 'node-cache'
 
-const msgRetryCounterCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
 const codigosActivos = new Map()
 const socketsEnConexion = new Set()
 const reconexionesActivas = new Map()
 
+function normalizeBotNumber(jid) {
+    if (!jid) return ''
+    try {
+        return jidNormalizedUser(jid).split('@')[0]
+    } catch {
+        return String(jid).split('@')[0].split(':')[0]
+    }
+}
+
 function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMessageFn) {
-    const from = msg?.key?.remoteJid || conn?.user?.id
     const cleanNumber = phoneNumber.replace(/\D/g, '')
 
     sock.isSocket = true
@@ -40,7 +48,7 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
         try {
             const prefixData = JSON.parse(fs.readFileSync(prefixPath, 'utf-8'))
             sock.prefix = prefixData.prefix || '#'
-        } catch (e) {}
+        } catch {}
     }
 
     sock.ev.on('connection.update', async (update) => {
@@ -50,7 +58,8 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
             sock.isConnected = true
             sock.uptime = Date.now()
 
-            const yaExiste = global.conns.some(c => c.user?.id === sock.user?.id)
+            const sockNum = normalizeBotNumber(sock.user?.id)
+            const yaExiste = global.conns.some(c => normalizeBotNumber(c.user?.id) === sockNum)
             if (!yaExiste) {
                 global.conns.push(sock)
             }
@@ -63,10 +72,10 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
             if (conn) {
                 try {
                     const targetJid = `${cleanNumber}@s.whatsapp.net`
-                    await conn.sendMessage(targetJid, { 
-                                                text: `📍 *Conexión Exitosa Ya Eres* \`Sockets\`\n> *Número*: wa.me/${cleanNumber}\n> _Tu Prefijo Es_: \`${sock.prefix}\``
+                    await conn.sendMessage(targetJid, {
+                        text: `📍 *Conexión Exitosa Ya Eres* \`Sockets\`\n> *Número*: wa.me/${cleanNumber}\n> _Tu Prefijo Es_: \`${sock.prefix}\``
                     })
-                } catch (e) {}
+                } catch {}
             }
             socketsEnConexion.delete(cleanNumber)
         }
@@ -77,7 +86,8 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
 
             sock.isConnected = false
             socketsEnConexion.delete(cleanNumber)
-            global.conns = global.conns.filter(c => c.user?.id !== sock.user?.id)
+            const sockNum = normalizeBotNumber(sock.user?.id)
+            global.conns = global.conns.filter(c => normalizeBotNumber(c.user?.id) !== sockNum)
 
             if (reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession || reason === 401 || reason === 403 || reason === 405) {
                 console.log(chalk.red(`[ SOCKET ] Sesión inválida eliminada: ${cleanNumber}`))
@@ -93,10 +103,10 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
 
                 const timeout = setTimeout(() => {
                     console.log(chalk.blue(`[ SOCKET ] Reintentando conexión: ${cleanNumber}`))
-                    assistant_accessSocket({ 
-                        phoneNumber: cleanNumber, 
-                        msg: null, 
-                        conn, 
+                    assistant_accessSocket({
+                        phoneNumber: cleanNumber,
+                        msg: null,
+                        conn,
                         fromCommand: false,
                         processMessageFn: processMessageFn || global.processMessage
                     })
@@ -118,6 +128,7 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
                 if (sock.globalStopped) continue
 
                 const messageFrom = message.key.remoteJid
+                if (!messageFrom) continue
 
                 if (messageFrom.endsWith('@g.us')) {
                     if (sock.stoppedGroups && sock.stoppedGroups.includes(messageFrom)) {
@@ -129,21 +140,7 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
                 const handler = processMessageFn || global.processMessage
 
                 if (handler) {
-                    let originalId = sock.user?.id
-                    let idModified = false
-
-                    if (!messageFrom.endsWith('@g.us') && originalId) {
-                        sock.user.id = `${messageFrom.split('@')[0]}:${originalId.split(':')[1] || '1'}@s.whatsapp.net`
-                        idModified = true
-                    }
-
-                    try {
-                        await handler(message, msgId, sock, sock.prefix)
-                    } finally {
-                        if (idModified && originalId) {
-                            sock.user.id = originalId
-                        }
-                    }
+                    await handler(message, msgId, sock, sock.prefix)
                 }
             }
         } catch (e) {
@@ -160,37 +157,42 @@ async function assistant_accessSocket(options) {
     socketsEnConexion.add(id)
 
     let formattedNumber = id
-    if (!formattedNumber.startsWith('52') && !formattedNumber.startsWith('521')) {
-        formattedNumber = id
-    }
-
     const authFolder = join(process.cwd(), 'Sockets-Sessions', id)
     if (!fs.existsSync(authFolder)) fs.mkdirSync(authFolder, { recursive: true })
 
     try {
-        const { version } = await fetchLatestBaileysVersion()
+        let version
+        try {
+            const waVer = await fetchLatestWaWebVersion()
+            if (waVer?.version) version = waVer.version
+        } catch {}
+
         const { state, saveCreds } = await useMultiFileAuthState(authFolder)
         const logger = P({ level: 'silent' })
+        const msgRetryCounterCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
+        const userDevicesCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
 
         const sock = makeWASocket({
-            logger: logger,
-            auth: { 
-                creds: state.creds, 
-                keys: makeCacheableSignalKeyStore(state.keys, logger) 
+            logger,
+            auth: {
+                creds: state.creds,
+                keys: makeCacheableSignalKeyStore(state.keys, logger)
             },
             browser: ['Ubuntu', 'Chrome', '121.0.6167.160'],
-            version,
+            ...(version ? { version } : {}),
             msgRetryCounterCache,
+            userDevicesCache,
             syncFullHistory: false,
+            shouldSyncHistoryMessage: () => false,
             markOnlineOnConnect: true,
             generateHighQualityLinkPreview: true,
-            printQRInTerminal: false,
             connectTimeoutMs: 60000,
             keepAliveIntervalMs: 10000,
             defaultQueryTimeoutMs: 0,
             shouldIgnoreJid: () => false,
             patchMessageBeforeSending: (message) => message,
-            emitOwnEvents: true
+            emitOwnEvents: true,
+            getMessage: async () => undefined
         })
 
         sock.ev.on('creds.update', saveCreds)
@@ -213,12 +215,12 @@ async function assistant_accessSocket(options) {
                             codeSent = true
                             clearTimeout(timeoutId)
                             setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMessageFn)
-                            resolve(code?.match(/.{1,4}/g)?.join("-") || code)
+                            resolve(code?.match(/.{1,4}/g)?.join('-') || code)
                         } else {
                             socketsEnConexion.delete(id)
                             resolve(null)
                         }
-                    } catch (error) {
+                    } catch {
                         socketsEnConexion.delete(id)
                         resolve(null)
                     }
@@ -227,9 +229,9 @@ async function assistant_accessSocket(options) {
         } else {
             setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMessageFn)
             socketsEnConexion.delete(id)
-            return "Conectado"
+            return 'Conectado'
         }
-    } catch (e) {
+    } catch {
         socketsEnConexion.delete(id)
         return null
     }
@@ -245,10 +247,10 @@ async function reconectarSockets(conn, processMessageFn) {
             if (fs.existsSync(credsPath)) {
                 console.log(chalk.cyan(`[ SUB-BOTS ] Iniciando reconexión para: ${carpeta}`))
                 setTimeout(() => {
-                    assistant_accessSocket({ 
-                        phoneNumber: carpeta, 
-                        msg: null, 
-                        conn, 
+                    assistant_accessSocket({
+                        phoneNumber: carpeta,
+                        msg: null,
+                        conn,
                         fromCommand: false,
                         processMessageFn
                     })
@@ -269,10 +271,10 @@ const startSocket = async (msg, conn, phoneNumber, processMessageFn) => {
     global.conns = global.conns.filter(c => c && c.user)
 
     if (global.conns.length >= 15) {
-        return await conn.sendMessage(from, { text: '*🍃 No hay espacios para registrar un* \`Sockets.\`' }, { quoted: msg })
+        return await conn.sendMessage(from, { text: '*🍃 No hay espacios para registrar un* `Sockets.`' }, { quoted: msg })
     }
 
-    if (global.conns.some(c => c.user?.id?.includes(cleanNumber))) {
+    if (global.conns.some(c => normalizeBotNumber(c.user?.id) === cleanNumber)) {
         return await conn.sendMessage(from, { text: `> 🌱 *Ya existe un* \`socket\` *para el número* ${cleanNumber}` }, { quoted: msg })
     }
 
@@ -285,7 +287,7 @@ const startSocket = async (msg, conn, phoneNumber, processMessageFn) => {
         }
     }
 
-        const instruccion = `*┏━━━━[* \`SOCKETS - VINCULACIÓN\`
+    const instruccion = `*┏━━━━[* \`SOCKETS - VINCULACIÓN\`
 ┃
 ┃ *Sigue estos pasos para activar tu* \`socket\`:
 ┃
@@ -299,15 +301,15 @@ const startSocket = async (msg, conn, phoneNumber, processMessageFn) => {
 
     await conn.sendMessage(from, { text: instruccion }, { quoted: msg })
 
-    let code = await assistant_accessSocket({ 
-        phoneNumber: cleanNumber, 
-        msg, 
-        conn, 
+    let code = await assistant_accessSocket({
+        phoneNumber: cleanNumber,
+        msg,
+        conn,
         fromCommand: true,
         processMessageFn: processMessageFn || global.processMessage
     })
 
-    if (code && code !== "Conectado") {
+    if (code && code !== 'Conectado') {
         codigosActivos.set(cleanNumber, {
             codigo: code,
             expira: Date.now() + 300000
@@ -320,7 +322,7 @@ const startSocket = async (msg, conn, phoneNumber, processMessageFn) => {
 function setSocketPrefix(phoneNumber, newPrefix) {
     const clean = phoneNumber.replace(/\D/g, '')
     if (!global.conns) global.conns = []
-    const socket = global.conns.find(c => c?.user?.id && c.user.id.split('@')[0].split(':')[0] === clean)
+    const socket = global.conns.find(c => normalizeBotNumber(c?.user?.id) === clean)
     if (socket) socket.prefix = newPrefix
     const dir = join(process.cwd(), 'Sockets-Sessions', clean)
     fs.mkdirSync(dir, { recursive: true })
@@ -331,7 +333,7 @@ function setSocketPrefix(phoneNumber, newPrefix) {
 function getSocketByNumber(phoneNumber) {
     const clean = phoneNumber.replace(/\D/g, '')
     if (!global.conns) global.conns = []
-    return global.conns.find(c => c?.user?.id && c.user.id.split('@')[0].split(':')[0] === clean) || null
+    return global.conns.find(c => normalizeBotNumber(c?.user?.id) === clean) || null
 }
 
 export {
@@ -341,4 +343,4 @@ export {
     codigosActivos,
     setSocketPrefix,
     getSocketByNumber
-                                                          }
+}
