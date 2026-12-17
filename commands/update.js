@@ -22,7 +22,7 @@ case 'update': {
         const pullOutput = await runCmd('git pull')
 
         if (/Already up to date|Ya está actualizado/i.test(pullOutput)) {
-            return reply('ℹ️ *Killua-Wa* ya está actualizado.')
+            return reply('ℹ️ *Killua* ya está actualizado.')
         }
 
         const afterHash = await runCmd('git rev-parse HEAD')
@@ -30,11 +30,11 @@ case 'update': {
         const changedLines = diffOutput ? diffOutput.split(/\r?\n/).filter(Boolean) : []
 
         const statusLabels = {
-            A: 'Agregado',
-            M: 'Editado',
-            D: 'Eliminado',
-            R: 'Renombrado',
-            C: 'Copiado'
+            A: '\`Agregado\`',
+            M: '\`Editado\`',
+            D: '\`Eliminado\`',
+            R: '\`Renombrado\`',
+            C: '\`Copiado\`'
         }
 
         const isPluginPath = (filePath) => {
@@ -74,13 +74,13 @@ case 'update': {
 
         if (needsRestart) {
             fs.writeFileSync(join(__dirname, 'restart.json'), JSON.stringify({ from }))
-            await reply(`🔄 *Actualización realizada*\n\n*Archivos modificados:*\n${fileList}\n\n♻️ Reiniciando...`)
+            await reply(`❇️ *Actualización realizada*\n\n 📂*Archivos modificados:*\n${fileList}\n\n *🔄 Reiniciando El* \`Sistema...\``)
             setTimeout(() => process.exit(0), 1000)
         } else {
-            await reply(`✅ *Actualización realizada*\n\n*Archivos modificados:*\n${fileList}`)
+            await reply(`✅ *Ya Los Archivos Estan* \`Actualizados!\`\n\n📂 *Archivos modificados:*\n${fileList}`)
         }
     } catch (e) {
-        await reply(`❌ *Error al actualizar:*\n${e.message}`)
+        await reply(`❌ *Tengo Un Error al Actualizar:*\n${e.message}`)
     }
     break
 }
