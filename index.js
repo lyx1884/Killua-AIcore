@@ -31,6 +31,7 @@ import { promisify } from 'util'
 import yts from 'yt-search'
 import { Sticker, StickerTypes } from 'wa-sticker-formatter'
 import printLog from './src/sistema/consola.js'
+import { handleGroupParticipants } from './src/sistema/events.js'
 import readline from 'readline'
 import qrcode from 'qrcode'
 import NodeCache from 'node-cache'
@@ -841,6 +842,10 @@ async function startBot() {
     }
 
     conn.ev.on('creds.update', saveCreds)
+
+    conn.ev.on('group-participants.update', async (update) => {
+        await handleGroupParticipants(conn, update)
+    })
 
     conn.ev.on('messages.upsert', async (m) => {
         if (!m.messages?.[0] || m.type !== 'notify' || m.messages[0].key.remoteJid === 'status@broadcast') return
