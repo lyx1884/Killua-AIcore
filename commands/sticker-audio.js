@@ -1,119 +1,60 @@
-// category: utilidades
 case 'sa':
 case 'stickeraudio': {
-    const desc = 'Crea stickers con audio'
-
-    try { await conn.sendMessage(from, { react: { text: '🕑', key: msg.key } }) } catch {}
-
-    const baileys = await import('@whiskeysockets/baileys')
-    const {
-        downloadMediaMessage,
-        normalizeMessageContent
-    } = baileys
-    const stickerPkg = await import('wa-sticker-formatter')
-    const { Sticker, StickerTypes } = stickerPkg
-    const { spawn } = await import('child_process')
-    const pinoMod = await import('pino')
-    const P = pinoMod.default || pinoMod
-
-    const MAX_DURACION_SEG = 11
-
     const reaccionar = async (emoji) => {
-        try { await conn.sendMessage(from, { react: { text: emoji, key: msg.key } }) } catch {}
+        try {
+            await conn.sendMessage(from, { react: { text: emoji, key: msg.key } })
+        } catch {}
     }
 
-    const desempaquetarMensaje = (rawMsg) => {
-        if (!rawMsg || typeof rawMsg !== 'object') return null
-        let cur = normalizeMessageContent(rawMsg) || rawMsg
-        const wrappers = [
-            'ephemeralMessage',
-            'viewOnceMessage',
-            'viewOnceMessageV2',
-            'viewOnceMessageV2Extension',
-            'documentWithCaptionMessage',
-            'associatedChildMessage'
-        ]
-        for (let i = 0; i < 4; i++) {
-            let unwrapped = false
-            for (const w of wrappers) {
-                if (cur?.[w]?.message) {
-                    cur = normalizeMessageContent(cur[w].message) || cur[w].message
-                    unwrapped = true
-                    break
-                }
-            }
-            if (!unwrapped) break
-        }
-        return cur
-    }
-
-    const extraerAudioOpusMemoria = (inputBuffer, duracion = MAX_DURACION_SEG) => {
-        return new Promise((resolve, reject) => {
-            const proc = spawn('ffmpeg', [
-                '-hide_banner',
-                '-loglevel', 'error',
-                '-i', 'pipe:0',
-                '-vn',
-                '-t', String(duracion),
-                '-c:a', 'libopus',
-                '-application', 'voip',
-                '-b:a', '48k',
-                '-ac', '1',
-                '-ar', '48000',
-                '-map_metadata', '-1',
-                '-avoid_negative_ts', 'make_zero',
-                '-f', 'ogg',
-                'pipe:1'
-            ], { stdio: ['pipe', 'pipe', 'pipe'] })
-
-            const chunks = []
-            const errChunks = []
-            let terminado = false
-
-            const timer = setTimeout(() => {
-                if (!terminado) {
-                    try { proc.kill('SIGKILL') } catch {}
-                    reject(new Error('ffmpeg timeout al extraer audio'))
-                }
-            }, 15000)
-
-            proc.stdout.on('data', (d) => chunks.push(d))
-            proc.stderr.on('data', (d) => errChunks.push(d))
-            proc.stdin.on('error', () => {})
-            proc.on('error', (e) => {
-                terminado = true
-                clearTimeout(timer)
-                reject(e.code === 'ENOENT' ? new Error('ffmpeg no instalado') : e)
-            })
-            proc.on('close', (code) => {
-                terminado = true
-                clearTimeout(timer)
-                if (code !== 0) {
-                    const errTxt = Buffer.concat(errChunks).toString('utf-8').slice(0, 250)
-                    return reject(new Error(`el video/archivo no tiene audio válido (${errTxt})`))
-                }
-                const outBuf = Buffer.concat(chunks)
-                if (outBuf.length < 200) {
-                    return reject(new Error('el video no tiene pista de audio'))
-                }
-                resolve(outBuf)
-            })
-
-            try {
-                proc.stdin.write(inputBuffer)
-                proc.stdin.end()
-            } catch (writeErr) {
-                terminado = true
-                clearTimeout(timer)
-                reject(writeErr)
-            }
-        })
-    }
+    let dir
+    const fs = await import('fs/promises')
 
     try {
+        await reaccionar('🕑')
+
+        const { downloadMediaMessage, normalizeMessageContent } = await import('@whiskeysockets/baileys')
+        const { default: P } = await import('pino')
+        const { execFile } = await import('child_process')
+        const { promisify } = await import('util')
+        const { tmpdir } = await import('os')
+        const { join } = await import('path')
+        const ejecutar = promisify(execFile)
+        const limite = 30
+        const aviso = `⚠️ *El límite para videos y audios es de ${limite} segundos.*`
+
+        const desempaquetarMensaje = (rawMsg) => {
+            if (!rawMsg || typeof rawMsg !== 'object') return null
+
+            let cur = normalizeMessageContent(rawMsg) || rawMsg
+            const wrappers = [
+                'ephemeralMessage',
+                'viewOnceMessage',
+                'viewOnceMessageV2',
+                'viewOnceMessageV2Extension',
+                'documentWithCaptionMessage',
+                'associatedChildMessage'
+            ]
+
+            for (let i = 0; i < 4; i++) {
+                let unwrapped = false
+
+                for (const w of wrappers) {
+                    if (cur?.[w]?.message) {
+                        cur = normalizeMessageContent(cur[w].message) || cur[w].message
+                        unwrapped = true
+                        break
+                    }
+                }
+
+                if (!unwrapped) break
+            }
+
+            return cur
+        }
+
         if (!isGroup) {
             await reaccionar('✖️')
-            return reply(`🔊 *Responde a un video con audio o a un audio con* \`${usedPrefix}sa\``)
+            return reply(`🔊 *Responde a un video con audio usando \`${usedPrefix}sa\``)
         }
 
         const mainMsg = desempaquetarMensaje(msg.message) || {}
@@ -126,145 +67,198 @@ case 'stickeraudio': {
             || {}
 
         const quoted = desempaquetarMensaje(ctxInfo?.quotedMessage)
+        const visual = ['videoMessage', 'imageMessage', 'stickerMessage']
+        const tipo = visual.find(t => mainMsg[t]) || visual.find(t => quoted?.[t])
+        const video = tipo === 'videoMessage'
+        const audio = mainMsg.audioMessage || quoted?.audioMessage
+        const medio = mainMsg[tipo] || quoted?.[tipo]
 
-        const audioData = mainMsg?.audioMessage || quoted?.audioMessage || null
-        const imageData = mainMsg?.imageMessage || quoted?.imageMessage || null
-        const videoData = mainMsg?.videoMessage || quoted?.videoMessage || null
-        const stickerData = mainMsg?.stickerMessage || quoted?.stickerMessage || null
-
-        const isAudio = Boolean(audioData)
-        const isImage = Boolean(imageData)
-        const isVideo = Boolean(videoData)
-        const isSticker = Boolean(stickerData)
-
-        if (!isAudio && !isVideo && !isImage && !isSticker) {
+        if (!audio && !video) {
             await reaccionar('✖️')
-            return reply(`🔊 *Responde a un video con audio o a un audio con* \`${usedPrefix}sa\``)
+            return reply(`🔊 *Responde a un video con sonido usando* \`${usedPrefix}sa\``)
         }
 
-        if (isVideo) {
-            const duration = Number(videoData?.seconds || 0)
-            if (duration > 15) {
-                await reaccionar('✖️')
-                return reply(`⚠️ *El video es demasiado largo. El límite para stickers es de* _15 segundos_.`)
-            }
+        if (Number(audio?.seconds) > limite || (video && Number(medio.seconds) > limite)) {
+            await reaccionar('✖️')
+            return reply(aviso)
         }
 
         const targetUser = global.db?.data?.users?.[realSender] || global.db?.data?.users?.[sender]
         const [customPack, customAuthor] = String(q || '').split('/')
-        const userPack = customPack && customPack.trim()
-            ? customPack.trim()
-            : (targetUser?.stickerPack || global.packname)
-        const userAuthor = customAuthor && customAuthor.trim()
-            ? customAuthor.trim()
-            : (targetUser?.stickerAuthor || global.dev)
+        const userPack = customPack?.trim() || targetUser?.stickerPack || global.packname
+        const userAuthor = customAuthor?.trim() || targetUser?.stickerAuthor || global.dev
 
         const dlOpts = {
             logger: P({ level: 'silent' }),
             reuploadRequest: conn.updateMediaMessage
         }
 
-        let rawAudioBuffer = null
-        let duracionSeg = 5
+        dir = await fs.mkdtemp(join(tmpdir(), 'sa-'))
 
-        if (isAudio) {
-            const audioMsgObj = mainMsg?.audioMessage
-                ? { key: msg.key, message: { audioMessage: audioData } }
-                : {
-                    key: {
-                        remoteJid: from,
-                        id: ctxInfo?.stanzaId || msg.key.id,
-                        ...(ctxInfo?.participant ? { participant: ctxInfo.participant } : {})
-                    },
-                    message: { audioMessage: audioData }
-                }
-            rawAudioBuffer = await downloadMediaMessage(audioMsgObj, 'buffer', {}, dlOpts)
-            duracionSeg = Math.max(
-                1,
-                Math.min(MAX_DURACION_SEG, Number(audioData?.seconds || 5))
-            )
-        }
-
-        let stickerBuffer
-        let esAnimado = false
-
-        if (isImage || isVideo || isSticker) {
-            esAnimado = Boolean(isVideo)
-
-            const fromMain = Boolean(mainMsg?.imageMessage || mainMsg?.videoMessage || mainMsg?.stickerMessage)
-            const mediaPayload = isImage
-                ? { imageMessage: imageData }
-                : isVideo
-                    ? { videoMessage: videoData }
-                    : { stickerMessage: stickerData }
-
-            const mediaMsgObj = fromMain
-                ? { key: msg.key, message: mediaPayload }
-                : {
-                    key: {
-                        remoteJid: from,
-                        id: ctxInfo?.stanzaId || msg.key.id,
-                        ...(ctxInfo?.participant ? { participant: ctxInfo.participant } : {})
-                    },
-                    message: mediaPayload
-                }
-
-            const baseBuffer = await downloadMediaMessage(mediaMsgObj, 'buffer', {}, dlOpts)
-
-            if (!rawAudioBuffer && isVideo) {
-                rawAudioBuffer = baseBuffer
-                duracionSeg = Math.max(
-                    1,
-                    Math.min(MAX_DURACION_SEG, Number(videoData?.seconds || 5))
-                )
+        const descargar = async tipo => {
+            const key = mainMsg[tipo] ? msg.key : {
+                remoteJid: from,
+                id: ctxInfo.stanzaId || msg.key.id,
+                ...(ctxInfo.participant && { participant: ctxInfo.participant })
             }
 
-            const sticker = new Sticker(baseBuffer, {
-                pack: userPack,
-                author: userAuthor,
-                type: StickerTypes.FULL,
-                categories: ['🔊'],
-                quality: isVideo ? 15 : 40,
-                background: 'transparent'
-            })
-            stickerBuffer = await sticker.toBuffer()
-        } else {
-            const pixelPng = Buffer.from(
-                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-                'base64'
+            const message = { [tipo]: mainMsg[tipo] || quoted[tipo] }
+            const ruta = join(dir, tipo)
+
+            await fs.writeFile(
+                ruta,
+                await downloadMediaMessage({ key, message }, 'buffer', {}, dlOpts)
             )
-            const sticker = new Sticker(pixelPng, {
-                pack: userPack,
-                author: userAuthor,
-                type: StickerTypes.FULL,
-                categories: ['🔊'],
-                quality: 40,
-                background: 'transparent'
-            })
-            stickerBuffer = await sticker.toBuffer()
+
+            if (tipo === 'videoMessage' || tipo === 'audioMessage') {
+                const { stdout } = await ejecutar('ffprobe', [
+                    '-v', 'error',
+                    '-show_entries', 'format=duration',
+                    '-of', 'json',
+                    ruta
+                ], { timeout: 30000 })
+
+                if (Number(JSON.parse(stdout).format?.duration) > limite) {
+                    throw new Error(aviso)
+                }
+            }
+
+            return ruta
         }
 
-        if (!rawAudioBuffer) {
-            await reaccionar('✖️')
-            return reply(`🔊 *Responde a un video que tenga audio o a un audio para crear el* \`Sticker con audio\``)
+        const convertir = async (args, nombre) => {
+            const ruta = join(dir, nombre)
+
+            await ejecutar('ffmpeg', [
+                '-nostdin',
+                '-y',
+                '-v', 'error',
+                ...args,
+                ruta
+            ], { timeout: 120000 })
+
+            return fs.readFile(ruta)
         }
 
-        const opusBuffer = await extraerAudioOpusMemoria(rawAudioBuffer, duracionSeg)
+        const entrada = tipo && await descargar(tipo)
+        const pista = audio ? await descargar('audioMessage') : entrada
 
-        await conn.sendMessage(
-            from,
-            {
-                sticker: stickerBuffer,
-                sound: opusBuffer,
-                isAnimated: esAnimado
-            },
-            { quoted: msg }
+        const sound = await convertir([
+            '-i', pista,
+            '-map', '0:a:0',
+            '-vn',
+            '-t', String(limite),
+            '-c:a', 'aac',
+            '-b:a', '64k',
+            '-ar', '44100',
+            '-ac', '1',
+            '-movflags', '+faststart',
+            '-f', 'ipod'
+        ], 'audio.m4a').catch(error => {
+            if (error.stderr?.includes('matches no streams')) {
+                throw new Error('El video no tiene audio.')
+            }
+            throw error
+        })
+
+        if (!sound.length || sound.length > 950000) {
+            throw new Error('Audio vacío o demasiado pesado.')
+        }
+
+        let sticker
+
+        if (tipo === 'stickerMessage') {
+            sticker = await fs.readFile(entrada)
+        } else {
+            const origen = entrada
+                ? ['-i', entrada]
+                : ['-f', 'lavfi', '-i', 'color=black@0:s=512x512,format=rgba']
+
+            const ajustes = video
+                ? [
+                    [512, 12, 55],
+                    [384, 8, 35],
+                    [256, 5, 20],
+                    [192, 3, 10]
+                ]
+                : [[512, 1, 75]]
+
+            for (const [lado, fps, calidad] of ajustes) {
+                const filtro = `scale=${lado}:${lado}:force_original_aspect_ratio=decrease,format=rgba,pad=${lado}:${lado}:(ow-iw)/2:(oh-ih)/2:color=black@0`
+
+                sticker = await convertir([
+                    ...origen,
+                    '-an',
+                    '-vf', video ? `fps=${fps},${filtro}` : filtro,
+                    ...(video
+                        ? ['-t', String(limite), '-loop', '0', '-vsync', '0']
+                        : ['-frames:v', '1']),
+                    '-c:v', 'libwebp',
+                    '-q:v', String(calidad),
+                    '-compression_level', '3'
+                ], 'sticker.webp')
+
+                if (sticker.length <= 480000) break
+            }
+        }
+
+        const packname = userPack || 'Sticker Pack'
+        const author = userAuthor || ''
+        const cliente = [conn.sock, conn.client, conn].find(
+            c => typeof c?.sendSticker === 'function'
         )
+
+        if (cliente) {
+            await cliente.sendSticker(from, sticker, msg, {
+                packname,
+                author,
+                meta: true,
+                sound
+            })
+        } else {
+            const { default: webp } = await import('node-webpmux')
+            const img = new webp.Image()
+
+            await img.load(sticker)
+
+            const json = Buffer.from(JSON.stringify({
+                'sticker-pack-id': 'sa',
+                'sticker-pack-name': packname,
+                'sticker-pack-publisher': author,
+                emojis: ['🔊']
+            }))
+
+            const header = Buffer.from(
+                '49492a00080000000100415707000000000016000000',
+                'hex'
+            )
+
+            header.writeUInt32LE(json.length, 14)
+            img.exif = Buffer.concat([header, json])
+
+            await conn.sendMessage(
+                from,
+                {
+                    sticker: await img.save(null),
+                    sound
+                },
+                { quoted: msg }
+            )
+        }
 
         await reaccionar('✔️')
     } catch (e) {
         await reaccionar('✖️')
-        reply(`🪵 Error: ${e.message}`)
+        await reply(
+            e.message.startsWith('⚠️')
+                ? e.message
+                : `🪵 Error: ${e.stderr?.trim().slice(-250) || e.message}`
+        )
+    } finally {
+        if (dir) {
+            await fs.rm(dir, { recursive: true, force: true }).catch(() => {})
+        }
     }
+
     break
 }
