@@ -2,7 +2,7 @@
 case 'pinterest':
 case 'pin': {
     const desc = 'Buscar y descargar imágenes de Pinterest'
-    if (!q) return reply('🪵 Ingresa lo que deseas buscar en Pinterest')
+    if (!q) return reply('Ingresa lo que deseas buscar en Pinterest')
 
     try {
         Promise.all([
