@@ -165,7 +165,7 @@ case 'stickeraudio': {
             throw new Error('Audio vacío o demasiado pesado.')
         }
 
-        let sticker
+          let sticker
 
         if (tipo === 'stickerMessage') {
             sticker = await fs.readFile(entrada)
@@ -176,30 +176,53 @@ case 'stickeraudio': {
 
             const ajustes = video
                 ? [
-                    [512, 12, 55],
-                    [384, 8, 35],
-                    [256, 5, 20],
-                    [192, 3, 10]
+                    [512, 65],
+                    [448, 50],
+                    [384, 40],
+                    [320, 32],
+                    [288, 25],
+                    [256, 20],
+                    [224, 18],
+                    [192, 15],
+                    [160, 10]
                 ]
-                : [[512, 1, 75]]
+                : [[512, 75]]
 
-            for (const [lado, fps, calidad] of ajustes) {
-                const filtro = `scale=${lado}:${lado}:force_original_aspect_ratio=decrease,format=rgba,pad=${lado}:${lado}:(ow-iw)/2:(oh-ih)/2:color=black@0`
+            const maxBytes = 1000000
+
+            for (const [lado, calidad] of ajustes) {
+                const filtro = [
+                    ...(video ? ['setpts=PTS-STARTPTS', 'fps=20'] : []),
+                    `scale=${lado}:${lado}:force_original_aspect_ratio=decrease:flags=bicubic`,
+                    'format=rgba',
+                    `pad=${lado}:${lado}:(ow-iw)/2:(oh-ih)/2:color=black@0`,
+                    'setsar=1'
+                ].join(',')
 
                 sticker = await convertir([
                     ...origen,
                     '-an',
-                    '-vf', video ? `fps=${fps},${filtro}` : filtro,
+                    '-vf', filtro,
                     ...(video
-                        ? ['-t', String(limite), '-loop', '0', '-vsync', '0']
+                        ? [
+                            '-t', String(limite),
+                            '-loop', '0',
+                            '-vsync', '0'
+                        ]
                         : ['-frames:v', '1']),
                     '-c:v', 'libwebp',
+                    '-lossless', '0',
                     '-q:v', String(calidad),
-                    '-compression_level', '3'
+                    '-compression_level', '4'
                 ], 'sticker.webp')
 
-                if (sticker.length <= 480000) break
+                if (sticker.length <= maxBytes) break
             }
+
+            if (!sticker?.length) {
+                throw new Error('No se pudo generar el sticker.')
+            }
+        }
         }
 
         const packname = userPack || 'Sticker Pack'
