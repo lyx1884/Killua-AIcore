@@ -4,8 +4,8 @@ export async function handleGroupParticipants(conn, update) {
         if (!id || !participants?.length) return
 
         const chat = global.db?.data?.chats?.[id] || {}
-        if (action === 'add' && chat.welcome === false) return
-        if (action === 'remove' && chat.bye === false) return
+        if (action === 'add' && !chat.welcome) return
+        if (action === 'remove' && !chat.bye) return
 
         let metadata
         try {
@@ -15,7 +15,28 @@ export async function handleGroupParticipants(conn, update) {
         }
 
         const groupName = metadata.subject || 'Grupo'
-        const memberCount = metadata.participants?.length || 1
+
+        const participantIds = new Set(
+            (metadata.participants || []).map(p => (typeof p === 'string' ? p : p.id))
+        )
+
+        const affectedJids = []
+        for (const user of participants) {
+            const jid = typeof user === 'string' ? user : (user.id || user.jid || '')
+            if (!jid) continue
+            affectedJids.push(jid)
+
+            if (action === 'add') {
+                participantIds.add(jid)
+            } else if (action === 'remove') {
+                participantIds.delete(jid)
+            }
+        }
+
+        if (!affectedJids.length) return
+
+        const memberCount = participantIds.size
+        const mentionsText = affectedJids.map(j => `@${j.split('@')[0]}`).join(', ')
 
         const prefix = conn.isSocket
             ? (conn.prefix || '.')
@@ -28,54 +49,67 @@ export async function handleGroupParticipants(conn, update) {
 
         const defaultImage = 'https://cdn.ryuzei.xyz/files/ut77qjd.jpeg'
 
-        for (const user of participants) {
-            const jid = typeof user === 'string' ? user : (user.id || user.jid || '')
-            if (!jid) continue
-
-            const userNumber = jid.split('@')[0]
-
-            let ppUrl
+        let ppUrl
+        try {
+            ppUrl = await conn.profilePictureUrl(affectedJids[0], 'image')
+        } catch {
             try {
-                ppUrl = await conn.profilePictureUrl(jid, 'image')
+                ppUrl = await conn.profilePictureUrl(id, 'image')
             } catch {
-                try {
-                    ppUrl = await conn.profilePictureUrl(id, 'image')
-                } catch {
-                    ppUrl = defaultImage
-                }
+                ppUrl = defaultImage
             }
+        }
 
-            if (action === 'add') {
-                const welcomeText = `˚.⋆ֹ　 ꒰ 🎉 \`𝐁𝐈𝐄𝐍𝐕𝐄𝐍𝐈𝐃𝐎\` ꒱
+        if (action === 'add') {
+            const defaultPhrase = affectedJids.length > 1
+                ? `*Son los miembros número ${memberCount} en el grupo. No olvides pasarte por el menú con el prefijo* \`${prefix}menu\` *para descubrir todo lo que el bot puede hacer por ti.*`
+                : `*Eres el miembro número ${memberCount} en entrar al grupo. No olvides pasarte por el menú con el prefijo* \`${prefix}menu\` *para descubrir todo lo que el bot puede hacer por ti.*`
+
+            const customPhrase = chat.sWelcome
+                ? chat.sWelcome
+                    .replace(/@user/gi, mentionsText)
+                    .replace(/@group/gi, groupName)
+                    .replace(/@count/gi, memberCount)
+                : defaultPhrase
+
+            const welcomeText = `˚.⋆ֹ　 ꒰ 🎉 \`𝐁𝐈𝐄𝐍𝐕𝐄𝐍𝐈𝐃𝐎\` ꒱
 > *_✐ Gracias por unirte al grupo, disfruta tu estadía._*
 *ര 🎉* *Miembro N°* » \`${memberCount}\`
-*ര 🎉* *Usuario* » @${userNumber}
+*ര 🎉* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
 *ര 🎉* *Fecha* » ${fecha}
 *ര 🎉* *Grupo* » ${groupName}
 
-> *Eres el miembro número ${memberCount} en entrar al grupo. No olvides pasarte por el menú con el prefijo* \`${prefix}menu\` *para descubrir todo lo que el bot puede hacer por ti.*`
+> ${customPhrase}`
 
-                await conn.sendMessage(id, {
-                    image: { url: ppUrl },
-                    caption: welcomeText,
-                    mentions: [jid]
-                })
-            } else if (action === 'remove') {
-                const byeText = `˚.⋆ֹ　 ꒰ 👋 \`𝐃𝐄𝐒𝐏𝐄𝐃𝐈𝐃𝐀\` ꒱
+            await conn.sendMessage(id, {
+                image: { url: ppUrl },
+                caption: welcomeText,
+                mentions: affectedJids
+            })
+        } else if (action === 'remove') {
+            const defaultPhrase = `*Ahora somos ${memberCount} miembros en el grupo.*`
+
+            const customPhrase = chat.sBye
+                ? chat.sBye
+                    .replace(/@user/gi, mentionsText)
+                    .replace(/@group/gi, groupName)
+                    .replace(/@count/gi, memberCount)
+                : defaultPhrase
+
+            const byeText = `˚.⋆ֹ　 ꒰ 👋 \`𝐃𝐄𝐒𝐏𝐄𝐃𝐈𝐃𝐀\` ꒱
 > *_✐ Gracias por haber sido parte del grupo, te deseamos lo mejor._*
 *ര 👋* *Miembros* » \`${memberCount}\`
-*ര 👋* *Usuario* » @${userNumber}
+*ര 👋* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
 *ര 👋* *Fecha* » ${fecha}
 *ര 👋* *Grupo* » ${groupName}
 
-> *Ahora somos ${memberCount} miembros en el grupo.*`
+> ${customPhrase}`
 
-                await conn.sendMessage(id, {
-                    image: { url: ppUrl },
-                    caption: byeText,
-                    mentions: [jid]
-                })
-            }
+            await conn.sendMessage(id, {
+                image: { url: ppUrl },
+                caption: byeText,
+                mentions: affectedJids
+            })
         }
     } catch (err) {
         console.error('Error en handleGroupParticipants:', err)
