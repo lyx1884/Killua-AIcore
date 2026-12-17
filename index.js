@@ -299,18 +299,21 @@ mkdirSync(tempDirPath, { recursive: true })
 
 const loadPlugins = (directory) => {
     try {
+        const nextPlugins = {}
         const files = readdirSync(directory, { recursive: true })
         for (const file of files) {
             if (file.endsWith('.js')) {
                 const fullPath = join(directory, file)
-                global.plugins[file] = readFileSync(fullPath, 'utf8')
+                nextPlugins[file] = readFileSync(fullPath, 'utf8')
             }
         }
+        global.plugins = nextPlugins
     } catch {}
 }
 
 const commandsDir = join(__dirname, 'commands')
 if (!existsSync(commandsDir)) mkdirSync(commandsDir, { recursive: true })
+global.loadPlugins = () => loadPlugins(commandsDir)
 loadPlugins(commandsDir)
 
 watch(commandsDir, { recursive: true }, (event, filename) => {
@@ -870,6 +873,16 @@ async function startBot() {
         if (u.connection === 'open') {
             global.mainConn = conn
             console.log(chalk.cyan(`🌱 ${global.botName} conectado correctamente`))
+            const restartFile = join(__dirname, 'restart.json')
+            if (existsSync(restartFile)) {
+                try {
+                    const restartData = JSON.parse(readFileSync(restartFile, 'utf8'))
+                    rmSync(restartFile, { force: true })
+                    if (restartData?.from) {
+                        await conn.sendMessage(restartData.from, { text: '✅ El bot se encuentra en línea nuevamente.' })
+                    }
+                } catch {}
+            }
             setTimeout(() => reconectarSockets(conn, global.processMessage), 5000)
         }
 
