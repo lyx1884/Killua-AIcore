@@ -512,8 +512,8 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         if (isGroup) {
             if (!global.db.data.chats[from]) {
                 global.db.data.chats[from] = {
-                    welcome: true,
-                    bye: true,
+                    welcome: false,
+                    bye: false,
                     antilink: false,
                     economy: true,
                     modoadmin: false,
