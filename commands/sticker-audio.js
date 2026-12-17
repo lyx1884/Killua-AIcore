@@ -223,7 +223,7 @@ case 'stickeraudio': {
                 throw new Error('No se pudo generar el sticker.')
             }
         }
-        }
+    
 
         const packname = userPack || 'Sticker Pack'
         const author = userAuthor || ''
