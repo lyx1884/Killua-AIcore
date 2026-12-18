@@ -1,5 +1,5 @@
 process.env.TMPDIR = './temp'
-//hola
+
 import {
     makeWASocket,
     useMultiFileAuthState,
