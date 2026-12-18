@@ -191,4 +191,4 @@ ${resultados.join('\n')}
   break
 }
 
-// BY ZZAWX [UNDER_HITS] - ion
+// BY ZZAWX [UNDER_HITS]
