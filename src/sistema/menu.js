@@ -234,7 +234,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
     for (const [cat, commands] of Object.entries(allCommands)) {
         const catMapeada = categoriasMap[cat] || cat;
         const titulo = titulosCategorias[catMapeada] || catMapeada.toUpperCase();
-        const emoji = emojisCategorias[catMapeada] || '📌';
+        const emoji = emojisCategorias[catMapeada] || '';
 
         if (commands.length > 0) {
             const comandosLista = [];
