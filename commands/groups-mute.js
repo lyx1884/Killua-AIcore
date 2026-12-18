@@ -1,5 +1,5 @@
 case 'mute': {
-    if (!isGroup) return reply('🕷 *Este comando solo funciona en grupos*')
+    if (!isGroup) return reply('*Este comando solo funciona en grupos*')
 
     const userAdminStatus = await checkAdmin(conn, from, sender, altSender)
     const isAdmin = userAdminStatus.isUserAdmin
