@@ -16,6 +16,6 @@ global.apikey = 'KeyCore'
 const file = fileURLToPath(import.meta.url)
 watchFile(file, () => {
   unwatchFile(file)
-  console.log(chalk.cyanBright("🌴 Sistema Core Actualizado"))
+  console.log(chalk.cyanBright("🌴Sistema Core Actualizado"))
   import(`${file}?update=${Date.now()}`)
 })
