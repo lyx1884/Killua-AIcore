@@ -1,3 +1,4 @@
+// category: grupos
 case 'mute': {
     if (!isGroup) return reply('*Este comando solo funciona en grupos*')
 
@@ -40,10 +41,6 @@ case 'mute': {
     if (targetAdminStatus.isUserAdmin) {
         return reply('*No puedes silenciar a un `administrador` del grupo*')
     }
-
-    // 🔴 VALIDACIÓN DEL CREADOR ELIMINADA - Comenta estas líneas
-    // const isTargetCreator = global.owner && global.owner.some(o => target.includes(o[0]))
-    // if (isTargetCreator) return reply('❗️ *No puedes silenciar al creador del bot*')
 
     if (!global.db.data.mutedUsers) global.db.data.mutedUsers = {}
     const targetIds = await getUserIdentifiers(conn, target)
