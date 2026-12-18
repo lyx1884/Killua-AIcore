@@ -31,6 +31,7 @@ case 'gen': {
   if (!/^[0-9x]{2,4}$/.test(anioPatron)) return reply('⚠️ *Año inválido* (`rnd`, `xxxx` o año)')
 
   const esAmex = binLimpio.startsWith('37') || binLimpio.startsWith('34')
+  const cardLen = esAmex ? 15 : 16
   const cvvLen = esAmex ? 4 : 3
   const cvvPatron = expandirPatron(cvvRaw, cvvLen)
   if (!/^[0-9x]{3,4}$/.test(cvvPatron)) return reply('⚠️ *CVV inválido* (`rnd`, `xxx` o `xxxx`)')
@@ -38,30 +39,38 @@ case 'gen': {
   const reemplazarX = (patron) =>
     patron.replace(/x/g, () => Math.floor(Math.random() * 10).toString())
 
-  const calcularDigitoLuhn = (parcial) => {
-    let suma = 0
-    let alternar = false
-    for (let i = parcial.length - 1; i >= 0; i--) {
-      let digito = parseInt(parcial.charAt(i), 10)
-      if (alternar) {
-        digito *= 2
-        if (digito > 9) digito -= 9
+  const luhnCheckDigit = (digitsWithoutCheck) => {
+    let sum = 0
+    let shouldDouble = true
+    for (let i = digitsWithoutCheck.length - 1; i >= 0; i--) {
+      let d = digitsWithoutCheck.charCodeAt(i) - 48
+      if (shouldDouble) {
+        d *= 2
+        if (d > 9) d -= 9
       }
-      suma += digito
-      alternar = !alternar
+      sum += d
+      shouldDouble = !shouldDouble
     }
-    return (10 - (suma % 10)) % 10
+    return (10 - (sum % 10)) % 10
   }
 
-  const generarConLuhn = (prefijo) => {
-    let base = prefijo
-    while (base.length < 15) base += Math.floor(Math.random() * 10).toString()
-    if (base.length > 15) base = base.substring(0, 15)
-    return base + calcularDigitoLuhn(base).toString()
+  const luhnIsValid = (fullNumber) => {
+    let sum = 0
+    let shouldDouble = false
+    for (let i = fullNumber.length - 1; i >= 0; i--) {
+      let d = fullNumber.charCodeAt(i) - 48
+      if (shouldDouble) {
+        d *= 2
+        if (d > 9) d -= 9
+      }
+      sum += d
+      shouldDouble = !shouldDouble
+    }
+    return sum % 10 === 0
   }
 
   const generarMes = () => {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 30; i++) {
       const m = parseInt(reemplazarX(mesPatron.padStart(2, 'x')), 10)
       if (m >= 1 && m <= 12) return String(m).padStart(2, '0')
     }
@@ -69,7 +78,7 @@ case 'gen': {
   }
 
   const generarAnio = () => {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 30; i++) {
       let raw = reemplazarX(anioPatron)
       if (raw.length === 2) {
         raw = String(Math.floor(anioActual / 100) * 100 + parseInt(raw, 10))
@@ -82,10 +91,14 @@ case 'gen': {
 
   const resultados = []
   for (let i = 0; i < cantidad; i++) {
-    let binCompleto = reemplazarX(binLimpio)
-    while (binCompleto.length < 16) binCompleto += Math.floor(Math.random() * 10).toString()
+    let prefix = reemplazarX(binLimpio).slice(0, cardLen - 1)
+    while (prefix.length < cardLen - 1) {
+      prefix += Math.floor(Math.random() * 10).toString()
+    }
+    const check = luhnCheckDigit(prefix)
+    const tarjeta = prefix + String(check)
+    if (!luhnIsValid(tarjeta)) continue
 
-    const tarjeta = generarConLuhn(binCompleto)
     const mes = generarMes()
     const anio = generarAnio()
     const cvv = reemplazarX(cvvPatron)
@@ -96,6 +109,5 @@ case 'gen': {
   await reply(resultados.join('\n'))
   break
 }
-
 
 // BY ZZAWX [UNDER_HITS]
