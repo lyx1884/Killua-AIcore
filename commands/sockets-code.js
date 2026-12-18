@@ -3,7 +3,8 @@ case 'code': {
     const desc = 'Hazte Sub-Bot De Killua-Wa'
 
     if (!args[0]) {
-        return reply(`*Debes escribir tu número después del comando* \`Ejemplo\`:*.code +1xxxxxxxxxx`)
+        return reply(`*Debes escribir tu número después del comando* 
+            \`Ejemplo\`:*.code +1xxxxxxxxxx*`)
     }
 
     let targetNumber = args[0].replace(/\D/g, '')
