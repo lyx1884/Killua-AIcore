@@ -1,5 +1,5 @@
-case 'up':
-case 'update': {
+// category: admin
+case 'up': {
     const desc = 'actualiza el bot (solo owner)'
 
     if (!isOwner) {
