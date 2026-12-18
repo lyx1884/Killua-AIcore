@@ -74,10 +74,10 @@ export async function handleGroupParticipants(conn, update) {
 
             const welcomeText = `˚.⋆ֹ　 ꒰  \`𝐁𝐈𝐄𝐍𝐕𝐄𝐍𝐈𝐃𝐎\` ꒱
 > *_✐ Gracias por unirte al grupo, disfruta tu estadía._*
-*ര 🎉* *Miembro N°* » \`${memberCount}\`
-*ര 🎉* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
-*ര 🎉* *Fecha* » ${fecha}
-*ര 🎉* *Grupo* » ${groupName}
+*ര* *Miembro N°* » \`${memberCount}\`
+*ര* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
+*ര* *Fecha* » ${fecha}
+*ര* *Grupo* » ${groupName}
 
 > ${customPhrase}`
 
@@ -96,12 +96,12 @@ export async function handleGroupParticipants(conn, update) {
                     .replace(/@count/gi, memberCount)
                 : defaultPhrase
 
-            const byeText = `˚.⋆ֹ　 ꒰ 👋 \`𝐃𝐄𝐒𝐏𝐄𝐃𝐈𝐃𝐀\` ꒱
+            const byeText = `˚.⋆ֹ　 ꒰  \`𝐃𝐄𝐒𝐏𝐄𝐃𝐈𝐃𝐀\` ꒱
 > *_✐ Gracias por haber sido parte del grupo, te deseamos lo mejor._*
-*ര 👋* *Miembros* » \`${memberCount}\`
-*ര 👋* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
-*ര 👋* *Fecha* » ${fecha}
-*ര 👋* *Grupo* » ${groupName}
+*ര* *Miembros* » \`${memberCount}\`
+*ര* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
+*ര* *Fecha* » ${fecha}
+*ര* *Grupo* » ${groupName}
 
 > ${customPhrase}`
 
