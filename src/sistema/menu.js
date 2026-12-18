@@ -252,11 +252,11 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
                 if (i + 1 < sortedCommands.length) {
                     const nextCmd = sortedCommands[i + 1]
                     const nextDesc = nextCmd.desc || 'Comando disponible'
-                    comandosLista.push(`*ര ${emoji}* \`${usedPrefix}${cmd.name}\` « *${desc}* »`);
-                    comandosLista.push(`*ര ${emoji}* \`${usedPrefix}${nextCmd.name}\` « *${nextDesc}* »`);
+                    comandosLista.push(`*ര* ${emoji} \`${usedPrefix}${cmd.name}\` « *${desc}* »`);
+                    comandosLista.push(`*ര* ${emoji} \`${usedPrefix}${nextCmd.name}\` « *${nextDesc}* »`);
                     i++ 
                 } else {
-                    comandosLista.push(`*ര ${emoji}* ${usedPrefix}${cmd.name} « *${desc}* »`);
+                    comandosLista.push(`*ര* ${emoji} ${usedPrefix}${cmd.name} « *${desc}* »`);
                 }
             }
 
