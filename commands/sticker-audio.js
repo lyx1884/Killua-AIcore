@@ -269,7 +269,7 @@ case 'stickeraudio': {
             )
         }
 
-        await reaccionar('✔️')
+        await reaccionar('✅')
     } catch (e) {
         await reaccionar('✖️')
         await reply(
