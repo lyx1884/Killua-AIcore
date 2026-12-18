@@ -89,48 +89,34 @@ case 'gen': {
     return String(anioActual + Math.floor(Math.random() * 6))
   }
 
-  
   const detectarBinGlobal = (bin) => {
     const cleanBin = bin.replace(/x/g, '0').replace(/\D/g, '')
     const b6 = cleanBin.substring(0, 6)
     const b2 = cleanBin.substring(0, 2)
     const b1 = cleanBin.substring(0, 1)
 
-    
     const binDB = {
-      
       '4': { marca: 'VISA', tipo: 'CREDIT/DEBIT', nivel: 'CLASSIC/PLATINUM/INFINITE', banco: 'INTERNACIONAL', pais: '🌐' },
-      
       '51': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
       '52': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
       '53': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
       '54': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
       '55': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
-      
       '34': { marca: 'AMEX', tipo: 'CREDIT', nivel: 'GREEN/GOLD/PLATINUM', banco: 'AMERICAN EXPRESS', pais: '🌐' },
       '37': { marca: 'AMEX', tipo: 'CREDIT', nivel: 'GREEN/GOLD/PLATINUM', banco: 'AMERICAN EXPRESS', pais: '🌐' },
-      
       '6011': { marca: 'DISCOVER', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'DISCOVER BANK', pais: '🌐' },
       '65': { marca: 'DISCOVER', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'DISCOVER BANK', pais: '🌐' },
-      
       '3528': { marca: 'JCB', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'JCB CO.', pais: '🇯🇵' },
       '3530': { marca: 'JCB', tipo: 'CREDIT', nivel: 'GOLD', banco: 'JCB CO.', pais: '🇯🇵' },
       '3566': { marca: 'JCB', tipo: 'CREDIT', nivel: 'PLATINUM', banco: 'JCB CO.', pais: '🇯🇵' },
-      
       '62': { marca: 'UNIONPAY', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD', banco: 'UNIONPAY', pais: '🇨🇳' },
-      
       '5067': { marca: 'ELO', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'ELO', pais: '🇧🇷' },
       '6363': { marca: 'ELO', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'ELO', pais: '🇧🇷' },
-      
       '2200': { marca: 'MIR', tipo: 'DEBIT', nivel: 'STANDARD', banco: 'MIR', pais: '🇷🇺' },
       '2201': { marca: 'MIR', tipo: 'CREDIT', nivel: 'GOLD', banco: 'MIR', pais: '🇷🇺' },
-      
       '6703': { marca: 'BANCONTACT', tipo: 'DEBIT', nivel: 'STANDARD', banco: 'BANCONTACT', pais: '🇧🇪' },
-      
       '2000': { marca: 'INTERPAYMENT', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'INTERPAYMENT', pais: '🇷🇺' },
-      
       '5062': { marca: 'CARNET', tipo: 'DEBIT', nivel: 'STANDARD', banco: 'CARNET', pais: '🇲🇽' },
-      
       '434256': { marca: 'VISA', tipo: 'DEBIT', nivel: 'CLASSIC', banco: 'WELLS FARGO BANK, N.A.', pais: '🇺🇸' },
       '414720': { marca: 'VISA', tipo: 'CREDIT', nivel: 'PLATINUM', banco: 'CHASE BANK USA, N.A.', pais: '🇺🇸' },
       '455673': { marca: 'VISA', tipo: 'CREDIT', nivel: 'GOLD', banco: 'BANCO NACIONAL DE MÉXICO', pais: '🇲🇽' },
@@ -144,7 +130,6 @@ case 'gen': {
     if (binDB[b2]) return binDB[b2]
     if (binDB[b1]) return binDB[b1]
 
-    //
     if (/^4/.test(cleanBin)) return { marca: 'VISA', tipo: 'CREDIT/DEBIT', nivel: 'CLASSIC', banco: 'DESCONOCIDO', pais: '🌐' }
     if (/^5[1-5]/.test(cleanBin)) return { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD', banco: 'DESCONOCIDO', pais: '🌐' }
     if (/^3[47]/.test(cleanBin)) return { marca: 'AMEX', tipo: 'CREDIT', nivel: 'GOLD', banco: 'AMERICAN EXPRESS', pais: '🇺🇸' }
@@ -176,7 +161,6 @@ case 'gen': {
     resultados.push(`${tarjeta}|${mes}|${anio}|${cvv}`)
   }
 
-  //
   const binDisplay = binLimpio.replace(/x/g, '').substring(0, 6) || 'UNKNOWN'
   const output = `𝓚𝓲𝓵𝓵𝓾𝓪 | *CHK-GEN*
 
@@ -187,7 +171,18 @@ ${resultados.join('\n')}
 \`𝗜𝗻𝗳𝗼\`: *${info.marca}* | *${info.tipo}* | *${info.nivel}*
 \`𝗕𝗮𝗻𝗸\`: *${info.banco}* | *${info.pais}*`
 
-  await reply(output)
+  await conn.sendMessage(from, {
+    text: output,
+    contextInfo: {
+      forwardingScore: 1,
+      isForwarded: true,
+      forwardedNewsletterMessageInfo: {
+        newsletterJid: '120363422673025255@newsletter',
+        newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+        serverMessageId: 100
+      }
+    }
+  }, { quoted: msg })
   break
 }
 
