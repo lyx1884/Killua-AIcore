@@ -205,30 +205,30 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
     const secciones = {};
 
     const titulosCategorias = {
-        'info': '𝐈𝐍𝐅𝐎𝐑𝐌𝐀𝐂𝐈𝐎𝐍-𝐁𝐎𝐓',
-        'descargas': '𝐃𝐄𝐒𝐂𝐀𝐑𝐆𝐀𝐒',
+        'info': '𝐈𝐍𝐅𝐎-𝐁𝐎𝐓',
+        'descargas': '𝐃𝐄𝐒𝐂𝐀𝐑𝐆𝐀',
         'utilidades': '𝐇𝐄𝐑𝐀𝐌𝐈𝐄𝐍𝐓𝐀𝐒',
-        'grupos': '𝐆𝐄𝐒𝐓𝐈𝐎𝐍-𝐆𝐑𝐔𝐏𝐎𝐒',
+        'grupos': '𝐆𝐑𝐔𝐏𝐎𝐒',
         'perfil': '𝐏𝐄𝐑𝐅𝐈𝐋𝐄',
         'economia': '𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀',
-        'nsfw': '𝐂𝐎𝐍𝐓𝐄𝐍𝐈𝐃𝐎-𝐍𝐒𝐅𝐖',
+        'nsfw': '𝐍𝐒𝐅𝐖',
         'anime': '𝐀𝐍𝐈𝐌𝐄',
-        'admin': '𝐀𝐃𝐌𝐈𝐍𝐈𝐒𝐓𝐑𝐀𝐃𝐎𝐑',
-        'general': '𝐏𝐑𝐈𝐍𝐂𝐈𝐏𝐀𝐋-𝐂𝐌𝐃𝐒',
+        'admin': '𝐀𝐃𝐌𝐈𝐍',
+        'general': '𝐏𝐑𝐈𝐍𝐂𝐈𝐏𝐀𝐋',
         'sockets': '𝐒𝐎𝐂𝐊𝐄𝐓𝐒'
     };
 
     const descripciones = {
-        'info': '> *_✐ Consulta el estado, la velocidad y la información general del sistema del Bot._*',
-        'descargas': '> *_✐ Herramientas para obtener contenido multimedia de diversas plataformas sociales._*',
-        'utilidades': '> *_✐ Funciones útiles para mejorar la experiencia diaria y edición rápida._*',
-        'grupos': '> *_✐ Comandos exclusivos para la administración, control y seguridad de grupos._*',
-        'perfil': '> *_✐ Gestión de identidad del usuario y personalización de datos personales._*',
-        'economia': '> *_✐ Sistema de economía virtual para recolectar recursos y subir de nivel._*',
-        'nsfw': '> *_✐ Contenido explícito y acciones destinadas únicamente a mayores de 18 años._*',
-        'anime': '> *_✐ Reacciones y acciones emocionales inspiradas en escenas de anime para interactuar con otros._*',
-        'admin': '> *_✐ Comandos exclusivos para administradores del bot._*',
-        'general': '> *_✐ Comandos generales y misceláneos._*'
+        'info': '> *_✐Consulta el estado, la velocidad y la información general del sistema del Bot._*',
+        'descargas': '> *_✐Herramientas para obtener contenido multimedia de diversas plataformas sociales._*',
+        'utilidades': '> *_✐Funciones útiles para mejorar la experiencia diaria y edición rápida._*',
+        'grupos': '> *_✐Comandos exclusivos para la administración, control y seguridad de grupos._*',
+        'perfil': '> *_✐Gestión de identidad del usuario y personalización de datos personales._*',
+        'economia': '> *_✐Sistema de economía virtual para recolectar recursos y subir de nivel._*',
+        'nsfw': '> *_✐Contenido explícito y acciones destinadas únicamente a mayores de 18 años._*',
+        'anime': '> *_✐Reacciones y acciones emocionales inspiradas en escenas de anime para interactuar con otros._*',
+        'admin': '> *_✐Comandos exclusivos para administradores del bot._*',
+        'general': '> *_✐Comandos generales y misceláneos._*'
     };
 
     for (const [cat, commands] of Object.entries(allCommands)) {
