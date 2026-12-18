@@ -207,7 +207,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
     const titulosCategorias = {
         'info': '𝐈𝐍𝐅𝐎-𝐁𝐎𝐓',
         'descargas': '𝐃𝐄𝐒𝐂𝐀𝐑𝐆𝐀',
-        'utilidades': '𝐇𝐄𝐑𝐀𝐌𝐈𝐄𝐍𝐓𝐀𝐒',
+        'utilidades': '𝐔𝐓𝐈𝐋𝐒',
         'grupos': '𝐆𝐑𝐔𝐏𝐎𝐒',
         'perfil': '𝐏𝐄𝐑𝐅𝐈𝐋𝐄',
         'economia': '𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀',
