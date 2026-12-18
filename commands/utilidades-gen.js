@@ -167,9 +167,10 @@ case 'gen': {
 *𝗘𝘅𝘁𝗿𝗮*: \`${q}\`
 
 ${resultados.join('\n')}
-\`𝗕𝗶𝗻\`:*${binDisplay}*
-\`𝗜𝗻𝗳𝗼\`: *${info.marca}* | *${info.tipo}* | *${info.nivel}*
-\`𝗕𝗮𝗻𝗸\`: *${info.banco}* | *${info.pais}*`
+
+\`💳 BIN\`:*${binDisplay}*
+\`👨🏻‍💻 INFORMACION\`: *${info.marca}* | *${info.tipo}* | *${info.nivel}*
+\`🏦 BANCO-DEL BIN\`: *${info.banco}* | *${info.pais}*`
 
   await conn.sendMessage(from, {
     text: output,
