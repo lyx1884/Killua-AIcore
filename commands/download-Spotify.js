@@ -1,6 +1,6 @@
 case 'spotify': {
   const desc = 'Descargar audio de Spotify'
-  if (!q) return reply('🌾 *Ingresa el enlace de la canción* `Spotify-Audio`')
+  if (!q) return reply('🌾 *Ingresa el enlace o nombre de la canción* `Spotify-Audio`')
 
   const fs = (await import('node:fs/promises')).default
   const path = (await import('node:path')).default
@@ -16,28 +16,28 @@ case 'spotify': {
   try {
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
 
-    const trackMatch = q.trim().match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]+)/i)
-    if (!trackMatch) {
-      await conn.sendMessage(from, { react: { text: '⚠️', key: msg.key } })
-      return reply('⚠️ *Envía un enlace válido de canción de Spotify*')
-    }
+    const input = q.trim()
+    const isUrl = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/[A-Za-z0-9]+/i.test(input)
+    const apiUrl = isUrl
+      ? `https://api.stephany.shop/dl/spotify?url=${encodeURIComponent(input)}`
+      : `https://api.stephany.shop/dl/spotify?q=${encodeURIComponent(input)}`
 
-    const trackUrl = q.trim()
-    const apiUrl = `https://api.stephany.shop/dl/spotify?url=${encodeURIComponent(trackUrl)}`
     const { data } = await axios.get(apiUrl, { timeout: 30000 })
+    const r = data?.result && typeof data.result === 'object' ? data.result : data
 
-    const r = data?.result
-    if (!data?.status || !r?.download) {
+    const downloadUrl = r?.download
+    if (!downloadUrl) {
       const raw = typeof data === 'string' ? data : JSON.stringify(data)
-      throw new Error(`API sin result.download -> ${raw}`)
+      throw new Error(`Sin download en respuesta -> ${raw}`)
     }
 
-    const title = r.titulo
-    const artist = r.artista
-    const album = r.album
-    const duration = r.duracion
-    const year = r.anio
-    const thumbnail = r.cover_hd || r.portada
+    const title = r.title || r.titulo || 'Canción de Spotify'
+    const artist = r.artist || r.artista || 'Desconocido'
+    const album = r.album || 'N/A'
+    const duration = r.duration || r.duracion || 'N/A'
+    const year = r.year ?? r.anio ?? 'N/A'
+    const thumbnail = r.cover || r.cover_hd || r.portada || null
+    const fileName = r.file ? safeTitle(r.file.replace(/\.mp3$/i, '')) : safeTitle(`${title} - ${artist}`)
 
     const encabezado = [
       '*┏━━━━❏*',
@@ -46,7 +46,7 @@ case 'spotify': {
       `┃ \`Álbum\`: *${album}*`,
       `┃ \`Año\`: *${year}*`,
       `┃ \`Duración\`: *${duration}*`,
-      `┃ \`Enlace\`: *${trackUrl}*`,
+      `┃ \`Enlace\`: *${input}*`,
       '*┗━━❏*'
     ].join('\n')
 
@@ -62,7 +62,7 @@ case 'spotify': {
       await reply(encabezado)
     }
 
-    const audioRes = await axios.get(r.download, {
+    const audioRes = await axios.get(downloadUrl, {
       responseType: 'arraybuffer',
       timeout: 60000,
       maxContentLength: MAX_WHATSAPP_BYTES * 2,
@@ -102,7 +102,7 @@ case 'spotify': {
       {
         audio: finalBuffer,
         mimetype: 'audio/mp4',
-        fileName: `${safeTitle(`${title} - ${artist}`)}.m4a`,
+        fileName: `${fileName}.m4a`,
         ptt: false
       },
       { quoted: msg }
