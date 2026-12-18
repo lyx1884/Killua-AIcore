@@ -1,4 +1,3 @@
-// category: descargas
 case 'spotify': {
   const desc = 'Descargar audio de Spotify'
   if (!q) return reply('🌾 *Ingresa el enlace de la canción* `Spotify-Audio`')
@@ -63,12 +62,38 @@ case 'spotify': {
       await reply(encabezado)
     }
 
-    const audioRes = await axios.get(r.download, {
-      responseType: 'arraybuffer',
-      timeout: 60000,
-      maxContentLength: MAX_WHATSAPP_BYTES * 2,
-      validateStatus: status => status >= 200 && status < 300
-    })
+    let audioRes
+    let lastErr
+
+    for (let intento = 1; intento <= 2; intento++) {
+      try {
+        audioRes = await axios.get(r.download, {
+          responseType: 'arraybuffer',
+          timeout: 60000,
+          maxContentLength: MAX_WHATSAPP_BYTES * 2,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Referer': 'https://api.stephany.shop/'
+          },
+          validateStatus: status => status >= 200 && status < 300
+        })
+        lastErr = null
+        break
+      } catch (err) {
+        lastErr = err
+        const apiMsg = err?.response?.data
+          ? Buffer.isBuffer(err.response.data)
+            ? err.response.data.toString('utf8').slice(0, 200)
+            : JSON.stringify(err.response.data).slice(0, 200)
+          : err.message
+        console.warn(`Intento ${intento} falló en stream Spotify:`, err?.response?.status, apiMsg)
+        if (intento < 2) await new Promise(res => setTimeout(res, 1200))
+      }
+    }
+
+    if (lastErr) {
+      throw new Error(`Stream de Spotify no disponible (${lastErr?.response?.status || lastErr.message})`)
+    }
 
     const buffer = Buffer.from(audioRes.data)
     if (buffer.length > MAX_WHATSAPP_BYTES) {
