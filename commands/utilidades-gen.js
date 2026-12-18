@@ -1,5 +1,5 @@
 // category: utilidades
-case '.gen': {
+case 'gen': {
   const desc = 'Generar tarjetas con Luhn'
   if (!q) return reply('🌾 *Ingresa un BIN* (ej: `.gen 43425625048xxxxx|10|2028|xxx|10`)')
 
