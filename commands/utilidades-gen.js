@@ -162,13 +162,19 @@ case 'gen': {
   }
 
   const binDisplay = binLimpio.replace(/x/g, '').substring(0, 6) || 'UNKNOWN'
+
+  let bloques = ''
+  resultados.forEach((card, index) => {
+    bloques += `*[BIN-${index + 1}]*\n\`${card}\`\n\n`
+  })
+
   const output = `𝓚𝓲𝓵𝓵𝓾𝓪 | *CHK-GEN*
 
 *𝗘𝘅𝘁𝗿𝗮*: \`${q}\`
 
-${resultados.join('\n')}
+${bloques.trim()}
 
-\`💳 BIN\`:*${binDisplay}*
+\`💳 BIN\`: *${binDisplay}*
 \`👨🏻‍💻 INFORMACION\`: *${info.marca}* | *${info.tipo}* | *${info.nivel}*
 \`🏦 BANCO-DEL BIN\`: *${info.banco}* | *${info.pais}*`
 
@@ -186,5 +192,3 @@ ${resultados.join('\n')}
   }, { quoted: msg })
   break
 }
-
-// BY ZZAWX [UNDER_HITS]
