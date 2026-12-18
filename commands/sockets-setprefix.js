@@ -1,4 +1,4 @@
-
+// category: sockets
 case 'setprefixbot': {
     const desc = 'Cambia el prefijo del sub bot'
     if (!args[0]) return reply('❌ *Debes especificar un nuevo prefijo*\nEjemplo: .setprefixbot ! o .setprefixbot ! 5599999999')
