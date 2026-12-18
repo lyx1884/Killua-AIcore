@@ -60,6 +60,16 @@ export async function handleGroupParticipants(conn, update) {
             }
         }
 
+        const contextInfo = {
+            forwardingScore: 1,
+            isForwarded: true,
+            forwardedNewsletterMessageInfo: {
+                newsletterJid: '120363422673025255@newsletter',
+                newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+                serverMessageId: 100
+            }
+        }
+
         if (action === 'add') {
             const defaultPhrase = affectedJids.length > 1
                 ? `*Son los miembros número ${memberCount} en el grupo. No olvides pasarte por el menú con el prefijo* \`${prefix}menu\` *para descubrir todo lo que el bot puede hacer por ti.*`
@@ -84,7 +94,8 @@ export async function handleGroupParticipants(conn, update) {
             await conn.sendMessage(id, {
                 image: { url: ppUrl },
                 caption: welcomeText,
-                mentions: affectedJids
+                mentions: affectedJids,
+                contextInfo
             })
         } else if (action === 'remove') {
             const defaultPhrase = `*Ahora somos ${memberCount} miembros en el grupo.*`
@@ -108,7 +119,8 @@ export async function handleGroupParticipants(conn, update) {
             await conn.sendMessage(id, {
                 image: { url: ppUrl },
                 caption: byeText,
-                mentions: affectedJids
+                mentions: affectedJids,
+                contextInfo
             })
         }
     } catch (err) {
