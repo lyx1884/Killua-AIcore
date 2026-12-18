@@ -11,8 +11,8 @@ case 'spotify': {
     'User-Agent': UA_ANDROID,
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,audio/*;q=0.9,*/*;q=0.8',
     'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-    'Referer': 'https://spotidown.app/',
-    'Origin': 'https://spotidown.app',
+    'Referer': 'https://duckduckgo.com/',
+    'Origin': 'https://duckduckgo.com',
     'Sec-Fetch-Dest': 'document',
     'Sec-Fetch-Mode': 'navigate',
     'Sec-Fetch-Site': 'cross-site',
@@ -22,14 +22,34 @@ case 'spotify': {
     'Pragma': 'no-cache'
   }
 
+  async function ddgAgent(url) {
+    try {
+      await axios.get('https://duckduckgo.com/', {
+        headers: {
+          'User-Agent': UA_ANDROID,
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'
+        },
+        timeout: 15000,
+        validateStatus: () => true
+      })
+    } catch {}
+    return axios.get(url, {
+      headers: HEADERS,
+      timeout: 60000,
+      maxContentLength: 100 * 1024 * 1024,
+      validateStatus: () => true
+    })
+  }
+
   try {
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
 
-    const apiRes = await axios.get('https://api.stephany.shop/dl/spotify', {
-      params: { url: q },
-      headers: HEADERS,
-      timeout: 30000
-    })
+    const apiRes = await ddgAgent(`https://api.stephany.shop/dl/spotify?url=${encodeURIComponent(q)}`)
+
+    if (apiRes.status < 200 || apiRes.status >= 300) {
+      throw new Error(`API Stephany fallo: HTTP ${apiRes.status}`)
+    }
 
     const data = apiRes.data
     if (!data?.status || !data?.result?.download) {
@@ -47,16 +67,7 @@ case 'spotify': {
 
     await conn.sendMessage(from, { image: { url: portada }, caption: encabezado }, { quoted: msg })
 
-    const audioRes = await axios.get(download, {
-      headers: {
-        ...HEADERS,
-        'Accept': 'audio/webm,audio/ogg,audio/wav,audio/*;q=0.9,*/*;q=0.8'
-      },
-      responseType: 'arraybuffer',
-      timeout: 60000,
-      maxContentLength: 100 * 1024 * 1024,
-      validateStatus: () => true
-    })
+    const audioRes = await ddgAgent(download)
 
     if (audioRes.status < 200 || audioRes.status >= 300) {
       throw new Error(`Descarga falló: HTTP ${audioRes.status}`)
@@ -77,12 +88,7 @@ case 'spotify': {
 
     if (cover_hd) {
       try {
-        const coverRes = await axios.get(cover_hd, {
-          headers: HEADERS,
-          responseType: 'arraybuffer',
-          timeout: 30000,
-          validateStatus: () => true
-        })
+        const coverRes = await ddgAgent(cover_hd)
         if (coverRes.status >= 200 && coverRes.status < 300) {
           const coverBuf = Buffer.from(coverRes.data)
           await conn.sendMessage(from, {
