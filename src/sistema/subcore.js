@@ -287,18 +287,18 @@ const startSocket = async (msg, conn, phoneNumber, processMessageFn) => {
         }
     }
 
-    const instruccion = `*┏━━━━❏* \`𝐒𝐄𝐑-𝐒𝐔𝐁𝐁𝐎𝐓𝐒\`
+    const instruccion = `*┏━━❏* \`𝐒𝐄𝐑-𝐒𝐔𝐁𝐁𝐎𝐓𝐒\`
 ┃
-┃ *Pasos para activar tu* \`SUB-BOTS\`:
+┃ *Activa Tu* \`SUB-BOTS\`:
 ┃
-┃ \`1.\` Ajustes / Configuración
-┃ \`2.\` Dispositivos vinculados
-┃ \`3.\` Vincular un dispositivo
-┃ \`4.\` Vincular con número
-┃ \`5.\` Pega el código generado
+┃ \`1.\` _Ajustes / Configuración_
+┃ \`2.\` _Dispositivos vinculados_
+┃ \`3.\` _Vincular un dispositivo_
+┃ \`4.\` _Vincular con número_
+┃ \`5.\` _Pega el código generado_
 ┃
-┃ \`Nota:\` *El código expira pronto.*
-*┗━━━━❏*`
+┃ \`Nota:\` *El código expira 30seg*
+*┗━━❏*`
 
     await conn.sendMessage(from, { text: instruccion }, { quoted: msg })
 
