@@ -287,16 +287,17 @@ const startSocket = async (msg, conn, phoneNumber, processMessageFn) => {
         }
     }
 
-    const instruccion = `*┏━━━━[* \`SOCKETS - VINCULACIÓN\`
+    const instruccion = `*┏━━━━❏* \`𝐒𝐄𝐑-𝐒𝐔𝐁𝐁𝐎𝐓𝐒\`
 ┃
-┃ *Sigue estos pasos para activar tu* \`socket\`:
+┃ *Pasos para activar tu* \`SUB-BOTS\`:
 ┃
-┃ \`1.\` *Entra a Ajustes o Configuración*
-┃ \`2.\` *Selecciona Dispositivos vinculados*
-┃ \`3.\` *Toca en Vincular un dispositivo*
-┃ \`4.\` *Selecciona "Vincular con el número de teléfono"*
-┃ \`5\`  *Pega el Código que el Bot Te Genero*
-┃ \`Nota\` *Ojo Este Código Se Expira En Poco Tiempo*
+┃ \`1.\` Ajustes / Configuración
+┃ \`2.\` Dispositivos vinculados
+┃ \`3.\` Vincular un dispositivo
+┃ \`4.\` Vincular con número
+┃ \`5.\` Pega el código generado
+┃
+┃ \`Nota:\` *El código expira pronto.*
 *┗━━━━❏*`
 
     await conn.sendMessage(from, { text: instruccion }, { quoted: msg })
