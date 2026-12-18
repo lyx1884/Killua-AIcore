@@ -1,4 +1,4 @@
-case 'cmdlist': case 'killualist': case 'comandos': case 'help': case 'menu': {
+case 'menu': {
     const desc = 'Ver la lista de comandos'
     
     await conn.sendMessage(from, { react: { text: '⚡️', key: msg.key } })
