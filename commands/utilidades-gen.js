@@ -89,6 +89,76 @@ case 'gen': {
     return String(anioActual + Math.floor(Math.random() * 6))
   }
 
+  
+  const detectarBinGlobal = (bin) => {
+    const cleanBin = bin.replace(/x/g, '0').replace(/\D/g, '')
+    const b6 = cleanBin.substring(0, 6)
+    const b2 = cleanBin.substring(0, 2)
+    const b1 = cleanBin.substring(0, 1)
+
+    
+    const binDB = {
+      
+      '4': { marca: 'VISA', tipo: 'CREDIT/DEBIT', nivel: 'CLASSIC/PLATINUM/INFINITE', banco: 'INTERNACIONAL', pais: '🌐' },
+      
+      '51': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
+      '52': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
+      '53': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
+      '54': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
+      '55': { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD/WORLD', banco: 'INTERNACIONAL', pais: '🌐' },
+      
+      '34': { marca: 'AMEX', tipo: 'CREDIT', nivel: 'GREEN/GOLD/PLATINUM', banco: 'AMERICAN EXPRESS', pais: '🌐' },
+      '37': { marca: 'AMEX', tipo: 'CREDIT', nivel: 'GREEN/GOLD/PLATINUM', banco: 'AMERICAN EXPRESS', pais: '🌐' },
+      
+      '6011': { marca: 'DISCOVER', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'DISCOVER BANK', pais: '🌐' },
+      '65': { marca: 'DISCOVER', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'DISCOVER BANK', pais: '🌐' },
+      
+      '3528': { marca: 'JCB', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'JCB CO.', pais: '🇯🇵' },
+      '3530': { marca: 'JCB', tipo: 'CREDIT', nivel: 'GOLD', banco: 'JCB CO.', pais: '🇯🇵' },
+      '3566': { marca: 'JCB', tipo: 'CREDIT', nivel: 'PLATINUM', banco: 'JCB CO.', pais: '🇯🇵' },
+      
+      '62': { marca: 'UNIONPAY', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD', banco: 'UNIONPAY', pais: '🇨🇳' },
+      
+      '5067': { marca: 'ELO', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'ELO', pais: '🇧🇷' },
+      '6363': { marca: 'ELO', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'ELO', pais: '🇧🇷' },
+      
+      '2200': { marca: 'MIR', tipo: 'DEBIT', nivel: 'STANDARD', banco: 'MIR', pais: '🇷🇺' },
+      '2201': { marca: 'MIR', tipo: 'CREDIT', nivel: 'GOLD', banco: 'MIR', pais: '🇷🇺' },
+      
+      '6703': { marca: 'BANCONTACT', tipo: 'DEBIT', nivel: 'STANDARD', banco: 'BANCONTACT', pais: '🇧🇪' },
+      
+      '2000': { marca: 'INTERPAYMENT', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'INTERPAYMENT', pais: '🇷🇺' },
+      
+      '5062': { marca: 'CARNET', tipo: 'DEBIT', nivel: 'STANDARD', banco: 'CARNET', pais: '🇲🇽' },
+      
+      '434256': { marca: 'VISA', tipo: 'DEBIT', nivel: 'CLASSIC', banco: 'WELLS FARGO BANK, N.A.', pais: '🇺🇸' },
+      '414720': { marca: 'VISA', tipo: 'CREDIT', nivel: 'PLATINUM', banco: 'CHASE BANK USA, N.A.', pais: '🇺🇸' },
+      '455673': { marca: 'VISA', tipo: 'CREDIT', nivel: 'GOLD', banco: 'BANCO NACIONAL DE MÉXICO', pais: '🇲🇽' },
+      '400000': { marca: 'VISA', tipo: 'CREDIT', nivel: 'CLASSIC', banco: 'GENERIC', pais: '🌐' },
+      '555555': { marca: 'MASTERCARD', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'GENERIC', pais: '🌐' },
+      '510510': { marca: 'MASTERCARD', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'GENERIC', pais: '🌐' },
+      '601111': { marca: 'DISCOVER', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'DISCOVER BANK', pais: '🇺🇸' }
+    }
+
+    if (binDB[b6]) return binDB[b6]
+    if (binDB[b2]) return binDB[b2]
+    if (binDB[b1]) return binDB[b1]
+
+    //
+    if (/^4/.test(cleanBin)) return { marca: 'VISA', tipo: 'CREDIT/DEBIT', nivel: 'CLASSIC', banco: 'DESCONOCIDO', pais: '🌐' }
+    if (/^5[1-5]/.test(cleanBin)) return { marca: 'MASTERCARD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD', banco: 'DESCONOCIDO', pais: '🌐' }
+    if (/^3[47]/.test(cleanBin)) return { marca: 'AMEX', tipo: 'CREDIT', nivel: 'GOLD', banco: 'AMERICAN EXPRESS', pais: '🇺🇸' }
+    if (/^6(?:011|5)/.test(cleanBin)) return { marca: 'DISCOVER', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'DISCOVER BANK', pais: '🇺🇸' }
+    if (/^35/.test(cleanBin)) return { marca: 'JCB', tipo: 'CREDIT', nivel: 'STANDARD', banco: 'JCB CO.', pais: '🇯🇵' }
+    if (/^62/.test(cleanBin)) return { marca: 'UNIONPAY', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD', banco: 'UNIONPAY', pais: '🇨🇳' }
+    if (/^2[0-9]/.test(cleanBin)) return { marca: 'MIR/WORLD', tipo: 'CREDIT/DEBIT', nivel: 'STANDARD', banco: 'INTERNACIONAL', pais: '🌐' }
+
+    return { marca: 'UNKNOWN', tipo: 'UNKNOWN', nivel: 'UNKNOWN', banco: 'UNKNOWN BANK', pais: '🌐' }
+  }
+
+  const binBase = binLimpio.replace(/x/g, '0').substring(0, 6)
+  const info = detectarBinGlobal(binBase)
+
   const resultados = []
   for (let i = 0; i < cantidad; i++) {
     let prefix = reemplazarX(binLimpio).slice(0, cardLen - 1)
@@ -106,8 +176,19 @@ case 'gen': {
     resultados.push(`${tarjeta}|${mes}|${anio}|${cvv}`)
   }
 
-  await reply(resultados.join('\n'))
+  //
+  const binDisplay = binLimpio.replace(/x/g, '').substring(0, 6) || 'UNKNOWN'
+  const output = `𝓚𝓲𝓵𝓵𝓾𝓪 | *CHK-GEN*
+
+*𝗘𝘅𝘁𝗿𝗮*: \`${q}\`
+
+${resultados.join('\n')}
+\`𝗕𝗶𝗻\`:*${binDisplay}*
+\`𝗜𝗻𝗳𝗼\`: *${info.marca}* | *${info.tipo}* | *${info.nivel}*
+\`𝗕𝗮𝗻𝗸\`: *${info.banco}* | *${info.pais}*`
+
+  await reply(output)
   break
 }
 
-// BY ZZAWX [UNDER_HITS]
+// BY ZZAWX [UNDER_HITS] - ion
