@@ -1,6 +1,6 @@
 // category: descargas
 case 'insta': {
-    const desc = 'Descargar contenido de Instagram (inteligente)'
+    const desc = 'Descargar video de instagram'
     if (!q) return reply('Ingresa un enlace de *Instagram*')
 
     if (!/instagram\.com/i.test(q)) return reply('*Ingresa un enlace válido de Instagram*')
