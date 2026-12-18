@@ -1,110 +1,124 @@
 // category: descargas
 case 'spotify': {
-  if (!q) return reply('🌾 *Uso:* `.spotify <link de Spotify>`')
+  const desc = 'Descargar audio de Spotify'
+  if (!q) return reply('🌾 *Ingresa el enlace de la canción* `Spotify-Audio`')
 
-  const fs   = (await import('node:fs')).default
+  const fs = (await import('node:fs/promises')).default
   const path = (await import('node:path')).default
-  const os   = (await import('node:os')).default
+  const os = (await import('node:os')).default
+  const ffmpeg = (await import('fluent-ffmpeg')).default
 
-  const UA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'
-  const HEADERS = {
-    'User-Agent': UA_ANDROID,
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,audio/*;q=0.9,*/*;q=0.8',
-    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-    'Referer': 'https://duckduckgo.com/',
-    'Origin': 'https://duckduckgo.com',
-    'Sec-Fetch-Dest': 'document',
-    'Sec-Fetch-Mode': 'navigate',
-    'Sec-Fetch-Site': 'cross-site',
-    'Sec-Fetch-User': '?1',
-    'Upgrade-Insecure-Requests': '1',
-    'Cache-Control': 'no-cache',
-    'Pragma': 'no-cache'
-  }
+  const MAX_WHATSAPP_BYTES = 16 * 1024 * 1024
+  const safeTitle = (s = 'audio') => s.replace(/[\\/:*?"<>|]+/g, '').trim() || 'audio'
 
-  async function ddgAgent(url) {
-    try {
-      await axios.get('https://duckduckgo.com/', {
-        headers: {
-          'User-Agent': UA_ANDROID,
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'
-        },
-        timeout: 15000,
-        validateStatus: () => true
-      })
-    } catch {}
-    return axios.get(url, {
-      headers: HEADERS,
-      timeout: 60000,
-      maxContentLength: 100 * 1024 * 1024,
-      validateStatus: () => true
-    })
-  }
+  let tmpFileIn
+  let tmpFileOut
 
   try {
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
 
-    const apiRes = await ddgAgent(`https://api.stephany.shop/dl/spotify?url=${encodeURIComponent(q)}`)
-
-    if (apiRes.status < 200 || apiRes.status >= 300) {
-      throw new Error(`API Stephany fallo: HTTP ${apiRes.status}`)
+    const trackMatch = q.trim().match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]+)/i)
+    if (!trackMatch) {
+      await conn.sendMessage(from, { react: { text: '⚠️', key: msg.key } })
+      return reply('⚠️ *Envía un enlace válido de canción de Spotify*')
     }
 
-    const data = apiRes.data
-    if (!data?.status || !data?.result?.download) {
-      throw new Error('La API no devolvió un enlace válido')
+    const trackUrl = q.trim()
+    const apiUrl = `https://api.stephany.shop/dl/spotify?url=${encodeURIComponent(trackUrl)}`
+    const { data } = await axios.get(apiUrl, { timeout: 30000 })
+
+    const r = data?.result
+    if (!data?.status || !r?.download) {
+      console.error('Respuesta inesperada de Spotify API:', data?.status, r?.id)
+      throw new Error('La API no devolvió un enlace de descarga válido')
     }
 
-    const { titulo, artista, album, duracion, portada, download, cover_hd } = data.result
+    const title = r.titulo || 'Canción de Spotify'
+    const artist = r.artista || 'Desconocido'
+    const album = r.album || 'N/A'
+    const duration = r.duracion || 'N/A'
+    const year = r.anio || 'N/A'
+    const thumbnail = r.cover_hd || r.portada || null
 
-    const encabezado = `*┏━━━━❏*
-┃ \`Título\`: *${titulo}*
-┃ \`Artista\`: *${artista}*
-┃ \`Álbum\`: *${album}*
-┃ \`Duración\`: *${duracion}*
-*┗━━❏*`
+    const encabezado = [
+      '*┏━━━━❏*',
+      `┃ \`Título\`: *${title}*`,
+      `┃ \`Artista\`: *${artist}*`,
+      `┃ \`Álbum\`: *${album}*`,
+      `┃ \`Año\`: *${year}*`,
+      `┃ \`Duración\`: *${duration}*`,
+      `┃ \`Enlace\`: *${trackUrl}*`,
+      '*┗━━❏*'
+    ].join('\n')
 
-    await conn.sendMessage(from, { image: { url: portada }, caption: encabezado }, { quoted: msg })
+    await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
-    const audioRes = await ddgAgent(download)
-
-    if (audioRes.status < 200 || audioRes.status >= 300) {
-      throw new Error(`Descarga falló: HTTP ${audioRes.status}`)
+    if (thumbnail) {
+      await conn.sendMessage(
+        from,
+        { image: { url: thumbnail }, caption: encabezado },
+        { quoted: msg }
+      )
+    } else {
+      await reply(encabezado)
     }
 
-    const buf = Buffer.from(audioRes.data)
+    const audioRes = await axios.get(r.download, {
+      responseType: 'arraybuffer',
+      timeout: 60000,
+      maxContentLength: MAX_WHATSAPP_BYTES * 2,
+      validateStatus: status => status >= 200 && status < 300
+    })
 
-    if (buf.length > 16 * 1024 * 1024) {
+    const buffer = Buffer.from(audioRes.data)
+    if (buffer.length > MAX_WHATSAPP_BYTES) {
+      await conn.sendMessage(from, { react: { text: '⚠️', key: msg.key } })
       return reply('⚠️ El audio supera el límite de 16MB de WhatsApp')
     }
 
-    await conn.sendMessage(from, {
-      audio: buf,
-      mimetype: 'audio/mpeg',
-      fileName: `${titulo} - ${artista}.mp3`,
-      ptt: false
-    }, { quoted: msg })
+    const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    tmpFileIn = path.join(os.tmpdir(), `${uid}.bin`)
+    tmpFileOut = path.join(os.tmpdir(), `${uid}.m4a`)
 
-    if (cover_hd) {
-      try {
-        const coverRes = await ddgAgent(cover_hd)
-        if (coverRes.status >= 200 && coverRes.status < 300) {
-          const coverBuf = Buffer.from(coverRes.data)
-          await conn.sendMessage(from, {
-            image: coverBuf,
-            caption: `*${titulo}* - ${artista}`
-          }, { quoted: msg })
-        }
-      } catch {}
+    await fs.writeFile(tmpFileIn, buffer)
+
+    await new Promise((resolve, reject) => {
+      ffmpeg(tmpFileIn)
+        .toFormat('ipod')
+        .audioCodec('aac')
+        .audioBitrate(128)
+        .on('end', resolve)
+        .on('error', reject)
+        .save(tmpFileOut)
+    })
+
+    const finalBuffer = await fs.readFile(tmpFileOut)
+    if (finalBuffer.length > MAX_WHATSAPP_BYTES) {
+      await conn.sendMessage(from, { react: { text: '⚠️', key: msg.key } })
+      return reply('⚠️ El audio convertido supera el límite de 16MB de WhatsApp')
     }
 
-    await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
+    await conn.sendMessage(
+      from,
+      {
+        audio: finalBuffer,
+        mimetype: 'audio/mp4',
+        fileName: `${safeTitle(`${title} - ${artist}`)}.m4a`,
+        ptt: false
+      },
+      { quoted: msg }
+    )
 
+    await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
   } catch (e) {
-    console.error('Error en spotify:', e?.response?.status, e?.response?.data || e.message)
+    console.error('Error en spotify:', e?.response?.status, e?.message)
     await reply(`> ✐ Error al procesar:\n${e.message}`)
     await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
+  } finally {
+    await Promise.allSettled([
+      tmpFileIn ? fs.unlink(tmpFileIn) : Promise.resolve(),
+      tmpFileOut ? fs.unlink(tmpFileOut) : Promise.resolve()
+    ])
   }
   break
 }
