@@ -199,7 +199,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
     const allCommands = scanCommands();
 
     const crearSeccion = (titulo, comandos, emoji) => {
-        return `˚.⋆ֹ　 ꒰ ${emoji} \`${titulo}\` ꒱\n${comandos.join('\n')}\n\n`;
+        return `˚.⋆ֹ　 ꒰ ${emoji} ${titulo} ꒱\n${comandos.join('\n')}\n\n`;
     };
 
     const secciones = {};
