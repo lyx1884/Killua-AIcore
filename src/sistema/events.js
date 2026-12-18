@@ -72,7 +72,7 @@ export async function handleGroupParticipants(conn, update) {
                     .replace(/@count/gi, memberCount)
                 : defaultPhrase
 
-            const welcomeText = `˚.⋆ֹ　 ꒰ 🎉 \`𝐁𝐈𝐄𝐍𝐕𝐄𝐍𝐈𝐃𝐎\` ꒱
+            const welcomeText = `˚.⋆ֹ　 ꒰  \`𝐁𝐈𝐄𝐍𝐕𝐄𝐍𝐈𝐃𝐎\` ꒱
 > *_✐ Gracias por unirte al grupo, disfruta tu estadía._*
 *ര 🎉* *Miembro N°* » \`${memberCount}\`
 *ര 🎉* *Usuario${affectedJids.length > 1 ? 's' : ''}* » ${mentionsText}
