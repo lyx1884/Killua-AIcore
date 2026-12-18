@@ -100,17 +100,17 @@ const getSaludo = (hour) => {
 }
 
 const emojisCategorias = {
-    'info': '🌾',
-    'descargas': '⚡️',
-    'utilidades': '🛠️',
-    'grupos': '📚',
-    'perfil': '👤',
-    'economia': '💰',
-    'nsfw': '🔞',
-    'anime': '🧧',
-    'admin': '🪵',
-    'general': '🌴',
-    'sockets': '🍃'
+    'info': '',
+    'descargas': '',
+    'utilidades': '',
+    'grupos': '',
+    'perfil': '',
+    'economia': '',
+    'nsfw': '',
+    'anime': '',
+    'admin': '',
+    'general': '',
+    'sockets': ''
 }
 
 const scanCommands = () => {
