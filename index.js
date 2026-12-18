@@ -663,7 +663,7 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
                     }
 
                     if (!commandFound && usedPrefix) {
-                        reply(`*_🌾 Este Comando No Esta Disponible_*: \`${command}\``)
+                        reply(`*Este Comando No Esta Disponible*:\`${command}\``)
                     }
                     break
             }
@@ -879,7 +879,7 @@ async function startBot() {
                     const restartData = JSON.parse(readFileSync(restartFile, 'utf8'))
                     rmSync(restartFile, { force: true })
                     if (restartData?.from) {
-                        await conn.sendMessage(restartData.from, { text: '✅ El bot se encuentra en línea nuevamente.' })
+                        await conn.sendMessage(restartData.from, { text: '✅ *Sistema Reiniciado Killua Esta En* \`Linea\`' })
                     }
                 } catch {}
             }
