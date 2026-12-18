@@ -16,11 +16,11 @@ case 'spotify': {
       throw new Error('La API no devolvió un enlace válido')
     }
 
-    const titulo = data.title || data.titulo || 'Desconocido'
-    const artista = data.artist || data.artista || 'Desconocido'
+    const titulo = data.title || 'Desconocido'
+    const artista = data.artist || 'Desconocido'
     const album = data.album || '-'
-    const duracion = data.duration || data.duracion || '-'
-    const portada = data.cover || data.portada || null
+    const duracion = data.duration || '-'
+    const portada = data.cover || null
 
     const encabezado = `*┏━━━━❏*
 ┃ \`Título\`: *${titulo}*
