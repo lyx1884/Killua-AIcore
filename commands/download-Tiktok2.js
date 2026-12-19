@@ -1,6 +1,6 @@
 // category: descargas
 case 'tiktok2': {
-    const desc = 'Descarga videos de TikTok-V2'
+    const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴛɪᴋᴛᴏᴋ ᴠ2'
 
     if (!isGroup) return
     if (!q) return reply('Ingresa un enlace de *TikTok.*')
