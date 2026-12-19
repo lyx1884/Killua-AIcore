@@ -1,6 +1,6 @@
 // category: grupos
 case 'tagall': case 'todos': {
-    const desc = 'Menciona a todos los miembros'
+    const desc = 'ᴛᴀɢ ᴀ ᴛᴏᴅᴏs'
     
     if (!isGroup) return reply('*Este comando solo funciona en* \`grupos\`')
     
