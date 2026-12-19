@@ -1,6 +1,6 @@
 // category: utilidades
 case 'hd': {
-    const desc = 'Mejora la calidad de una imagen'
+    const desc = 'ᴍᴇᴊᴏʀᴀʀ ɪᴍᴀɢᴇɴ'
 
     let method = 1
     let size = 'low'
