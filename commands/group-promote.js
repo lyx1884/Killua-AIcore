@@ -1,6 +1,6 @@
 // category: grupos
 case 'promote': {
-    const desc = 'Dar administrador a un miembro'
+    const desc = 'ᴅᴀʀ ᴀᴅᴍɪɴ'
 
     if (!isGroup) return reply('> *Este comando solo funciona* en `Grupos`')
 
