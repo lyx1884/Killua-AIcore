@@ -1,6 +1,6 @@
 // category: descargas
 case 'play': {
-  const desc = 'Descargar audio de YouTube'
+  const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴀᴜᴅɪᴏ ʏᴛ'
   if (!q) return reply('🌾 *Ingresa el nombre de la canción* `YouTube-Audio`')
 
   const fs   = (await import('node:fs')).default
