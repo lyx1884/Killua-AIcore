@@ -1,7 +1,7 @@
 // category: utilidades
 case 'gpt':
 case 'chatgpt': {
-    const desc = 'Pregúntale algo a la IA (ChatGPT)'
+    const desc = 'ʜᴀʙʟᴀʀ ᴄᴏɴ ɢᴘᴛ'
 
     if (!text) {
         return reply(`*🌱 Escribe tu pregunta o Habla Con* \`Chatgpt\``)
