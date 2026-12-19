@@ -1,6 +1,6 @@
 // category: grupo
 case 'unmute': {
-    const desc = 'Quita el silencio a un miembro'
+    const desc = 'ǫᴜɪᴛᴀʀ sɪʟᴇɴᴄɪᴏ'
 
     if (!isGroup) return reply('*Este comando solo funciona en `grupos`')
 
