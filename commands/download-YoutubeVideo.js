@@ -47,7 +47,6 @@ case 'play2': {
         }
 
         const getVideoUrl = async () => {
-            // 🔴 APIs de Sylphyy para video
             const endpoints = [
                 `https://sylphyy.xyz/download/ytmp4?url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`,
                 `https://sylphyy.xyz/download/v2/ytmp4?url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`
@@ -56,11 +55,10 @@ case 'play2': {
             for (const apiUrl of endpoints) {
                 try {
                     const { data } = await axios.get(apiUrl, { timeout: 30000 })
-                    
-                    // Buscamos la URL en las posibles rutas del JSON
-                    const candidate = data?.result?.dl_url 
-                                   || data?.dl 
-                                   || data?.data?.dl 
+
+                    const candidate = data?.result?.dl_url
+                                   || data?.dl
+                                   || data?.data?.dl
                                    || data?.result?.downloadUrl
                                    || data?.url
 
@@ -68,7 +66,6 @@ case 'play2': {
                         return candidate
                     }
                 } catch (e) {
-                    // Si falla esta API, el bucle pasa a la siguiente
                     console.log(`Fallo en endpoint ${apiUrl}:`, e.message)
                 }
             }
@@ -78,10 +75,19 @@ case 'play2': {
 
         const downloadUrl = await getVideoUrl()
 
-        await conn.sendMessage(from, { 
-            video: { url: downloadUrl }, 
+        await conn.sendMessage(from, {
+            video: { url: downloadUrl },
             mimetype: 'video/mp4',
-            fileName: `${v.title}.mp4`
+            fileName: `${v.title}.mp4`,
+            contextInfo: {
+                forwardingScore: 1,
+                isForwarded: true,
+                forwardedNewsletterMessageInfo: {
+                    newsletterJid: '120363422673025255@newsletter',
+                    newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+                    serverMessageId: 100
+                }
+            }
         }, { quoted: msg })
 
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
