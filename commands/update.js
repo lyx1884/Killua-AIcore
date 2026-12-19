@@ -1,6 +1,6 @@
 // category: admin
 case 'up': {
-    const desc = 'actualiza el bot (solo owner)'
+    const desc = 'ᴀᴄᴛᴜᴀʟɪᴢᴀʀ ʙᴏᴛ'
 
     if (!isOwner) {
         return reply(`*🌴 Este Comando No Esta Disponible En Mi Base De Datos*: *${command}*\n\n> _Te Recomiendo Usar *${usedPrefix}help* para ver los comandos disponibles._`)
