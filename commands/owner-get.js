@@ -1,6 +1,6 @@
 // category: admin
 case 'get': case 'fetch': {
-    const desc = 'Obtiene contenido de un enlace ( propietario )'
+    const desc = 'ᴏʙᴛᴇɴᴇʀ ᴜʀʟ'
 
     if (!isOwner) {
         return reply(`*🌾 Este Comando No Esta Disponible Para Ti Ve Usa Otro* \`Comando\``)
