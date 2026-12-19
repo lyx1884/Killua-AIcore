@@ -144,7 +144,7 @@ const animeDesc = {
     jump: 'sᴀʟᴛᴀʀ',
     kill: 'ᴍᴀᴛᴀʀ',
     kiss: 'ʙᴇsᴀʀ',
-    kisscheek: 'ʙᴇsᴏ ᴍᴇᴊɪʟʟᴀ',
+    kisscheek: 'ʙᴇsᴏ',
     laugh: 'ʀᴇíʀ',
     nope: 'ɴᴇɢᴀʀ',
     pat: 'ᴀᴄᴀʀɪᴄɪᴀʀ',
