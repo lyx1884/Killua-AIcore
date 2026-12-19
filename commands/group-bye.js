@@ -1,6 +1,6 @@
 // category: grupos
 case 'bye': {
-    const desc = 'Activa/Desactiva la despedida automática en el grupo'
+    const desc = 'ᴅᴇsᴘᴇᴅɪᴅᴀ ᴏɴ/ᴏғғ'
 
     if (!isGroup) return reply('> *Este comando solo funciona en* `Grupos`')
 
