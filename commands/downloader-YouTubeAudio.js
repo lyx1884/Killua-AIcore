@@ -75,7 +75,16 @@ case 'play': {
       audio: finalBuffer,
       mimetype: 'audio/mp4',
       fileName: `${v.title}.m4a`,
-      ptt: false
+      ptt: false,
+      contextInfo: {
+        forwardingScore: 1,
+        isForwarded: true,
+        forwardedNewsletterMessageInfo: {
+          newsletterJid: '120363422673025255@newsletter',
+          newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+          serverMessageId: 100
+        }
+      }
     }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
