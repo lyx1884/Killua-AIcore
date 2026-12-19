@@ -1,6 +1,6 @@
 // category: grupos
 case 'welcome': {
-    const desc = 'Activa/Desactiva la bienvenida automática en el grupo'
+    const desc = 'ʙɪᴇɴᴠᴇɴɪᴅᴀ ᴏɴ/ᴏғғ'
 
     if (!isGroup) return reply('> *Este comando solo funciona en* `Grupos`')
 
