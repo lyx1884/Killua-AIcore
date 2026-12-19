@@ -1,6 +1,6 @@
 // category: sockets
 case 'code': {
-    const desc = 'Hazte Sub-Bot De Killua-Wa'
+    const desc = 'ᴠɪɴᴄᴜʟᴀʀ sᴜʙ-ʙᴏᴛ'
 
     if (!args[0]) {
         return reply(`*Debes escribir tu número después del comando* 
