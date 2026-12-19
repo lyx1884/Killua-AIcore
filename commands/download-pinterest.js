@@ -1,7 +1,7 @@
 // category: descargas
 case 'pinterest':
 case 'pin': {
-    const desc = 'Buscar y descargar imágenes de Pinterest'
+    const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴅᴇ ᴘɪɴᴛᴇʀᴇsᴛ'
     if (!q) return reply('Ingresa lo que deseas buscar en Pinterest')
 
     try {
