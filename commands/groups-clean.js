@@ -1,6 +1,6 @@
 // category: grupos
 case 'clean': {
-    const desc = 'Elimina miembros inactivos'
+    const desc = 'ʟɪᴍᴘɪᴀʀ ɪɴᴀᴄᴛɪᴠᴏs'
 
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
 
