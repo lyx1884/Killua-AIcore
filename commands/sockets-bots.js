@@ -1,6 +1,6 @@
 // category: sockets
 case 'bots': {
-    const desc = 'Muestra la lista de Sockets Activos'
+    const desc = 'sᴏᴄᴋᴇᴛs ᴀᴄᴛɪᴠᴏs'
 
     function convertirMs(ms) {
         let segundos = Math.floor(ms / 1000);
