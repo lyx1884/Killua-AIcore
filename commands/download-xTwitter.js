@@ -14,29 +14,30 @@ case 'twitter': {
     const apiUrl = `https://sylphyy.xyz/download/x?url=${encodeURIComponent(q)}&api_key=${global.apikey}`
     const { data } = await axios.get(apiUrl, { timeout: 30000 })
 
-    console.log('Respuesta Sylphyy X:', data)
-
     const result = data?.result || data?.data || data
-    const mediaUrl = result?.dl_url
-                   || result?.url
-                   || result?.video
-                   || result?.media
-                   || data?.url
-                   || data?.dl
+    const formats = result?.formats || []
 
-    if (!mediaUrl || typeof mediaUrl !== 'string') {
-      throw new Error('La API no devolvió un enlace válido')
+    if (!Array.isArray(formats) || formats.length === 0) {
+      console.log('Respuesta Sylphyy X:', data)
+      throw new Error('La API no devolvió formatos de video')
     }
 
-    const titulo = result?.title || result?.desc || 'Video de X'
-    const autor = result?.author || result?.user || result?.username || 'Desconocido'
+    let mejorFormato = formats[0]
+    let mejorResolucion = 0
 
-    const caption = `*┏━━━━❏*
-┃ \`Título\`: *${titulo.substring(0, 50)}${titulo.length > 50 ? '...' : ''}*
-┃ \`Autor\`: *${autor}*
-┃ \`Enlace\`: *${q}*
-┃ \`Pedido por\`: *@${sender.split('@')[0]}*
-*┗━━━━❏*`
+    for (const f of formats) {
+      if (!f?.url) continue
+      const res = (Number(f.width) || 0) * (Number(f.height) || 0)
+      if (res > mejorResolucion) {
+        mejorResolucion = res
+        mejorFormato = f
+      }
+    }
+
+    const mediaUrl = mejorFormato.url
+    const thumbnail = result?.thumbnail || mejorFormato?.thumbnail || null
+    const titulo = result?.title || 'Video de X'
+    const duracion = result?.duration_string || '-'
 
     const contextInfo = {
       forwardingScore: 1,
@@ -48,40 +49,48 @@ case 'twitter': {
       }
     }
 
+    const captionInfo = `*┏━━━━❏*
+┃ \`Título\`: *${titulo.substring(0, 60)}${titulo.length > 60 ? '...' : ''}*
+┃ \`Duración\`: *${duracion}*
+┃ \`Calidad\`: *${mejorFormato.resolution || `${mejorFormato.width}x${mejorFormato.height}`}*
+┃ \`Enlace\`: *${q}*
+┃ \`Pedido por\`: *@${sender.split('@')[0]}*
+*┗━━━━❏*`
+
+    if (thumbnail) {
+      await conn.sendMessage(from, {
+        image: { url: thumbnail },
+        caption: captionInfo,
+        mentions: [sender],
+        contextInfo
+      }, { quoted: msg })
+    } else {
+      await conn.sendMessage(from, { text: captionInfo, mentions: [sender], contextInfo }, { quoted: msg })
+    }
+
     const mediaRes = await axios.get(mediaUrl, {
       responseType: 'arraybuffer',
       timeout: 60000,
       maxContentLength: 100 * 1024 * 1024,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        'User-Agent': mejorFormato?.http_headers?.['User-Agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': '*/*',
+        'Referer': 'https://x.com/'
       }
     })
 
     const buffer = Buffer.from(mediaRes.data)
-    const contentType = (mediaRes.headers['content-type'] || '').toLowerCase()
 
-    if (contentType.includes('video') || /\.(mp4|webm|mov)$/i.test(mediaUrl)) {
-      await conn.sendMessage(from, {
-        video: buffer,
-        caption,
-        mentions: [sender],
-        mimetype: 'video/mp4',
-        contextInfo
-      }, { quoted: msg })
-    } else if (contentType.includes('image') || /\.(jpg|jpeg|png|webp)$/i.test(mediaUrl)) {
-      await conn.sendMessage(from, {
-        image: buffer,
-        caption,
-        mentions: [sender],
-        contextInfo
-      }, { quoted: msg })
-    } else {
-      await conn.sendMessage(from, {
-        text: `${caption}\n\n🔗 *Descarga directa:* ${mediaUrl}`,
-        mentions: [sender],
-        contextInfo
-      }, { quoted: msg })
+    if (buffer.length > 16 * 1024 * 1024) {
+      return reply('⚠️ El video supera el límite de 16MB de WhatsApp')
     }
+
+    await conn.sendMessage(from, {
+      video: buffer,
+      mimetype: 'video/mp4',
+      fileName: `${titulo.substring(0, 30)}.mp4`,
+      contextInfo
+    }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
