@@ -1,6 +1,6 @@
 // category: utilidades
 case 'gen': {
-  const desc = 'Generar tarjetas con Luhn'
+  const desc = 'ɢᴇɴᴇʀᴀʀ ᴛᴀʀᴊᴇᴛᴀs'
   if (!q) return reply('🌾 *Ingresa un BIN* (ej: `.gen 43425625048xxxxx|10|2028|xxx|10`)')
 
   await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
