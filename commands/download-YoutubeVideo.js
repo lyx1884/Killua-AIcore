@@ -38,12 +38,26 @@ case 'play2': {
 ┃ \`Enlace\`: *${videoUrl}*
 *┗━━❏*`
 
+        const contextInfo = {
+            forwardingScore: 1,
+            isForwarded: true,
+            forwardedNewsletterMessageInfo: {
+                newsletterJid: '120363422673025255@newsletter',
+                newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+                serverMessageId: 100
+            }
+        }
+
         await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
         try {
-            await conn.sendMessage(from, { image: { url: thumbnailUrl }, caption: encabezado }, { quoted: msg })
+            await conn.sendMessage(from, { 
+                image: { url: thumbnailUrl }, 
+                caption: encabezado,
+                contextInfo
+            }, { quoted: msg })
         } catch (thumbErr) {
-            await conn.sendMessage(from, { text: encabezado }, { quoted: msg })
+            await conn.sendMessage(from, { text: encabezado, contextInfo }, { quoted: msg })
         }
 
         const getVideoUrl = async () => {
@@ -79,15 +93,7 @@ case 'play2': {
             video: { url: downloadUrl },
             mimetype: 'video/mp4',
             fileName: `${v.title}.mp4`,
-            contextInfo: {
-                forwardingScore: 1,
-                isForwarded: true,
-                forwardedNewsletterMessageInfo: {
-                    newsletterJid: '120363422673025255@newsletter',
-                    newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
-                    serverMessageId: 100
-                }
-            }
+            contextInfo
         }, { quoted: msg })
 
         await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
