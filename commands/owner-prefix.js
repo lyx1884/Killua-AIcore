@@ -1,6 +1,6 @@
 // category: admin
 case 'setprefix': {
-    const desc = 'Cambia el prefijo del bot ( propietario )'
+    const desc = 'ᴄᴀᴍʙɪᴀʀ ᴘʀᴇғɪᴊᴏ'
 
     if (!isOwner) {
         return reply(`*🌴 Este Comando No Esta Disponible En Mi Base De Datos*: *${command}*\n\n> _Te Recomiendo Usar *${usedPrefix}help* para ver los comandos disponibles._`)
