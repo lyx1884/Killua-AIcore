@@ -1,7 +1,7 @@
 // category: grupo
-case 'delete':
+
 case 'del': {
-    const desc = 'Eliminar un mensaje específico (solo admins/owner)'
+    const desc = 'ʙᴏʀʀᴀʀ ᴍᴇɴsᴀᴊᴇ'
 
     if (!isGroup) return reply('❌ *Este comando solo funciona en grupos*')
 
