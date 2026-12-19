@@ -1,6 +1,6 @@
 // category: utilidades
 case 's': {
-    const desc = 'Crea stickers'
+    const desc = 'ᴄʀᴇᴀʀ sᴛɪᴄᴋᴇʀ'
     
     // 🔴 LIMPIAR ARCHIVOS TEMPORALES ANTIGUOS
     try {
