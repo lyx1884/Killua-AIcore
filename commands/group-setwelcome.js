@@ -1,6 +1,6 @@
 // category: grupos
 case 'setwelcome': {
-    const desc = 'Personaliza la frase inferior del mensaje de bienvenida'
+    const desc = 'ᴄᴀᴍʙɪᴀʀ ʙɪᴇɴᴠᴇɴɪᴅᴀ'
 
     if (!isGroup) return reply('> *Este comando solo funciona en* `Grupos`')
 
