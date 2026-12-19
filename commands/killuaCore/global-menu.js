@@ -1,5 +1,5 @@
 case 'menu': {
-    const desc = 'Ver la lista de comandos'
+    const desc = 'ʟɪsᴛᴀ ᴅᴇ ᴄᴏᴍᴀɴᴅᴏs'
     
     await conn.sendMessage(from, { react: { text: '⚡️', key: msg.key } })
 
