@@ -1,6 +1,6 @@
 // category: grupos
 case 'setbye': {
-    const desc = 'Personaliza la frase inferior del mensaje de despedida'
+    const desc = 'ᴄᴀᴍʙɪᴀʀ ᴅᴇsᴘᴇᴅɪᴅᴀ'
 
     if (!isGroup) return reply('> *Este comando solo funciona en* `Grupos`')
 
