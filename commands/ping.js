@@ -1,6 +1,6 @@
 // category: info
 case 'p': {
-    const desc = 'evalua la velocidad del bot'
+    const desc = 'ᴘɪɴɢ ᴅᴇʟ ʙᴏᴛ'
     
     if (!isGroup) return
     const inicio = performance.now();
