@@ -1,7 +1,7 @@
 // category: grupos
-case 'onlyadmin': 
+
 case 'modoadmin': {
-    const desc = 'Activa/Desactiva el modo solo administradores'
+    const desc = 'sᴏʟᴏ ᴀᴅᴍɪɴ ᴏɴ/ᴏғғ'
 
     if (!isGroup) return reply('> Este comando solo funciona en \`Grupos\`')
 
