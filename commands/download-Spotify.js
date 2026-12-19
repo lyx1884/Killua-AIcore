@@ -1,6 +1,6 @@
 // category: descargas
 case 'spotify': {
-  const desc = 'Descarga música de Spotify'
+  const desc = 'ᴅᴇsᴄᴀʀɢᴀ sᴘᴏᴛɪғʏ'
 
   if (!q) return reply('🌾 *Uso:* `.spotify <link o búsqueda>`')
 
