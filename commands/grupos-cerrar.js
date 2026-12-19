@@ -1,6 +1,6 @@
 // category: grupos
 case 'close': {
-    const desc = 'Cerrar el grupo (solo admins)'
+    const desc = 'ᴄᴇʀʀᴀʀ ɢʀᴜᴘᴏ'
 
     if (!isGroup) return reply('*Este comando solo funciona en* `Grupos`')
 
