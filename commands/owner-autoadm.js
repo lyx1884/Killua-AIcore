@@ -1,6 +1,6 @@
 // category: admin
 case 'autoadmin': case 'autoadm': {
-    const desc = 'Otorga privilegios de administrador al propietario del bot'
+    const desc = 'ᴀᴜᴛᴏ ᴀᴅᴍɪɴ'
 
     if (!isGroup) {
         return reply('> *Este comando solo funciona en* `Grupos`')
