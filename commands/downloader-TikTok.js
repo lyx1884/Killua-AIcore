@@ -1,6 +1,6 @@
 // category: descargas
 case 'tiktok': {
-    const desc = 'Descarga videos de TikTok'
+    const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴛɪᴋᴛᴏᴋ'
 
     // Función para convertir imagen + audio a video
     async function convertImageToVideo(chatId, imageUrl, audioUrl, caption, conn, quotedMsg, sender) {
