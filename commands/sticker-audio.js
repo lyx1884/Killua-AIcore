@@ -1,6 +1,6 @@
 // category: utilidades
 case 'sa': {
-    const desc = 'Sticker con audio'
+    const desc = 'sᴛɪᴄᴋᴇʀ ᴀᴜᴅɪᴏ'
 
     const reaccionar = async (emoji) => {
         try {
