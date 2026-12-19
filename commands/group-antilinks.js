@@ -1,6 +1,6 @@
 // category: grupos
 case 'antilink': {
-    const desc = 'Activa/Desactiva la eliminación automática de enlaces'
+    const desc = 'ᴀɴᴛɪʟɪɴᴋ ᴏɴ/ᴏғғ'
 
     if (!isGroup) return reply('> *Este comando solo funciona en* \`Grupos\`')
 
