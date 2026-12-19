@@ -31,7 +31,20 @@ case 'play': {
 *┗━━❏*`
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
-    await conn.sendMessage(from, { image: { url: v.thumbnail }, caption: encabezado }, { quoted: msg })
+    
+    await conn.sendMessage(from, { 
+      image: { url: v.thumbnail }, 
+      caption: encabezado,
+      contextInfo: {
+        forwardingScore: 1,
+        isForwarded: true,
+        forwardedNewsletterMessageInfo: {
+          newsletterJid: '120363422673025255@newsletter',
+          newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+          serverMessageId: 100
+        }
+      }
+    }, { quoted: msg })
 
     const apiUrl = `https://sylphyy.xyz/download/ytdl?mode=audio&url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`
     
@@ -75,16 +88,7 @@ case 'play': {
       audio: finalBuffer,
       mimetype: 'audio/mp4',
       fileName: `${v.title}.m4a`,
-      ptt: false,
-      contextInfo: {
-        forwardingScore: 1,
-        isForwarded: true,
-        forwardedNewsletterMessageInfo: {
-          newsletterJid: '120363422673025255@newsletter',
-          newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
-          serverMessageId: 100
-        }
-      }
+      ptt: false
     }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
