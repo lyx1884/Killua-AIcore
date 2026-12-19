@@ -1,6 +1,6 @@
 // category: grupos
 case 'kick': {
-    const desc = 'Expulsar miembros del grupo'
+    const desc = 'ᴇxᴘᴜʟsᴀʀ ᴍɪᴇᴍʙʀᴏ'
 
     if (!isGroup) return reply('> Este comando solo funciona en `Grupos`')
 
