@@ -1,6 +1,6 @@
 // category: grupos
 case 'open': {
-    const desc = 'Abrir el grupo (todos pueden enviar)'
+    const desc = 'ᴀʙʀɪʀ ɢʀᴜᴘᴏ'
 
     if (!isGroup) return reply('*Este comando solo funciona en* `Grupos`')
 
