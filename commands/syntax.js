@@ -1,6 +1,6 @@
 // category: admin
 case 'eval': {
-    const desc = 'Ejecuta código (creador)'
+    const desc = 'ᴇᴠᴀʟ'
     
     if (!isOwner) {
         return reply(`*🌴 Comando solo para owner*`)
