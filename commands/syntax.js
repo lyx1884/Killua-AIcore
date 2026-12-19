@@ -1,5 +1,5 @@
 // category: admin
-case 'eval': {
+case 'sintax': {
     const desc = 'ᴇᴠᴀʟ'
     
     if (!isOwner) {
