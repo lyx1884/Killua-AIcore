@@ -1,6 +1,6 @@
 // category: grupos
 case 'tag': {
-    const desc = 'Menciona a todos los miembros del grupo'
+    const desc = 'ᴛᴀɢ ᴀ ᴛᴏᴅᴏs'
 
     if (!isGroup) return reply('> Este comando solo funciona en \`Grupos\`')
 
