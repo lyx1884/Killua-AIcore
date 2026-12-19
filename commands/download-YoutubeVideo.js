@@ -1,6 +1,6 @@
 // category: descargas
 case 'play2': {
-    const desc = 'Descargar video de YouTube'
+    const desc = 'ᴅᴇsᴄᴀʀɢᴀ ʏᴏᴜᴛᴜʙᴇ'
     if (!q) return reply('🌾 *Ingresa el nombre de la canción* `YouTube-Video`')
 
     try {
