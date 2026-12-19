@@ -1,6 +1,6 @@
 // category: grupos
 case 'demote': {
-    const desc = 'Quitar administrador a un miembro'
+    const desc = 'ǫᴜɪᴛᴀʀ ᴀᴅᴍɪɴ'
 
     if (!isGroup) return reply('> Este comando solo funciona en `Grupos`')
 
