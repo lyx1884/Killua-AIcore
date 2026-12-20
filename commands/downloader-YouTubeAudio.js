@@ -57,14 +57,10 @@ case 'play': {
     }
     const audioRes = await axios.get(downloadUrl, {
       responseType: 'arraybuffer',
-      timeout: 60000,
-      maxContentLength: 100 * 1024 * 1024
+      timeout: 120000,
+      maxContentLength: 500 * 1024 * 1024
     })
     const buffer = Buffer.from(audioRes.data)
-
-    if (buffer.length > 16 * 1024 * 1024) {
-      return reply('⚠️ El audio supera el límite de 16MB de WhatsApp')
-    }
 
     const uid = `${Date.now()}_${Math.random().toString(36).slice(2,8)}`
     tmpFileIn  = path.join(os.tmpdir(), `${uid}.mp3`)
