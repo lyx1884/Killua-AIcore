@@ -20,19 +20,30 @@ case 'fb': {
       throw new Error('La API no devolvió un enlace de video válido')
     }
 
-    const tituloRaw = result?.title || 'Video de Facebook'
-    const tituloLimpio = tituloRaw.replace(/^[\d.,]+[KMB]?\s*views\s*·\s*[\d.,]+[KMB]?\s*reactions\s*\|\s*/i, '').trim()
+    const mediaRes = await axios.get(downloadUrl, {
+      responseType: 'arraybuffer',
+      timeout: 120000,
+      maxContentLength: 500 * 1024 * 1024,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    })
 
-    const ext = (downloadUrl.split('?')[0].split('.').pop() || 'mp4').toUpperCase()
+    const buffer = Buffer.from(mediaRes.data)
+
+    const formatSize = (bytes) => {
+      if (!bytes) return '0 B'
+      if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+      if (bytes >= 1024) return `${(bytes / 1024).toFixed(2)} KB`
+      return `${bytes} B`
+    }
+
     const calidad = result?.quality || result?.resolution || 'HD'
-    const tamano = result?.filesize ? `${(result.filesize / 1024 / 1024).toFixed(1)} MB` : 'Desconocido'
+    const tamano = formatSize(buffer.length)
 
     const caption = `*┏━━━━❏*
-┃ \`Título\`: *${tituloLimpio.substring(0, 60)}${tituloLimpio.length > 60 ? '...' : ''}*
 ┃ \`Calidad\`: *${calidad}*
-┃ \`Formato\`: *${ext}*
 ┃ \`Tamaño\`: *${tamano}*
-┃ \`Enlace\`: *${q.split('?')[0]}*
 ┃ \`Pedido por\`: *@${sender.split('@')[0]}*
 *┗━━━━❏*`
 
@@ -46,23 +57,12 @@ case 'fb': {
       }
     }
 
-    const mediaRes = await axios.get(downloadUrl, {
-      responseType: 'arraybuffer',
-      timeout: 120000,
-      maxContentLength: 500 * 1024 * 1024,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      }
-    })
-
-    const buffer = Buffer.from(mediaRes.data)
-
     await conn.sendMessage(from, {
       video: buffer,
       caption,
       mentions: [sender],
       mimetype: 'video/mp4',
-      fileName: `${tituloLimpio.substring(0, 30)}.mp4`,
+      fileName: 'video.mp4',
       contextInfo
     }, { quoted: msg })
 
