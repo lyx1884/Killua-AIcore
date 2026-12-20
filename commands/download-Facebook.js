@@ -2,7 +2,7 @@
 case 'fb': {
   const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴅᴇ ғᴀᴄᴇʙᴏᴏᴋ'
 
-  if (!q) return reply('🌾 *Ingresa un enlace de* \`Facebook\`')
+  if (!q) return reply('🌾 *Ingresa un enlace de Facebook*')
 
   const isUrl = /facebook\.com|fb\.watch/i.test(q)
   if (!isUrl) return reply('⚠️ *Ingresa un enlace válido de Facebook*')
@@ -48,18 +48,14 @@ case 'fb': {
 
     const mediaRes = await axios.get(downloadUrl, {
       responseType: 'arraybuffer',
-      timeout: 60000,
-      maxContentLength: 100 * 1024 * 1024,
+      timeout: 120000,
+      maxContentLength: 500 * 1024 * 1024,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
       }
     })
 
     const buffer = Buffer.from(mediaRes.data)
-
-    if (buffer.length > 16 * 1024 * 1024) {
-      return reply('⚠️ El video supera el límite de 16MB de WhatsApp')
-    }
 
     await conn.sendMessage(from, {
       video: buffer,
