@@ -7,7 +7,7 @@ case 'setautor': {
   const os = (await import('node:os')).default
   const { exec } = await import('node:child_process')
   const { promisify } = await import('node:util')
-  const { downloadMediaMessage } = await import('baileys')
+  const { downloadMediaMessage } = await import('@whiskeysockets/baileys')
 
   const ctxInfo = msg.message?.extendedTextMessage?.contextInfo
     || msg.message?.imageMessage?.contextInfo
