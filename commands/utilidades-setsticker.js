@@ -2,7 +2,6 @@
 case 'setautor': {
   const desc = 'ᴄᴀᴍʙɪᴀʀ ᴘᴀᴄᴋ ᴅᴇ sᴛɪᴄᴋᴇʀ'
 
-  const fs = (await import('node:fs')).default
   const { downloadMediaMessage } = await import('@whiskeysockets/baileys')
 
   const ctxInfo = msg.message?.extendedTextMessage?.contextInfo
@@ -14,7 +13,7 @@ case 'setautor': {
   const quoted = ctxInfo?.quotedMessage
 
   if (!quoted) {
-    return reply(`🌾 *Responde a un sticker usando* \`${usedPrefix}setautor <nombre>\``)
+    return reply(`🌾 *Responde a un sticker usando* \`${usedPrefix}setautor Nombre | Autor\``)
   }
 
   const unwrap = (raw) => {
@@ -44,10 +43,11 @@ case 'setautor': {
     return reply('⚠️ *Debes responder a un sticker.*')
   }
 
-  // 🔴 Nombre del pack y autor: "Nombre/Autor" o solo "Nombre"
-  const [nombreArg, autorArg] = (q || '').split('/').map(s => s.trim())
-  const packName = nombreArg || global.packname || 'Killua-AiCore'
-  const packAuthor = autorArg || global.dev || '𝕯ᴇᴠɪɪ'
+  // 🔴 Acepta separador "|" o "/" y conserva espacios
+  const raw = (q || '').trim()
+  const partes = raw.split(/\s*[|/]\s*/)
+  const packName = partes[0] || global.packname || 'Killua-AiCore'
+  const packAuthor = partes[1] || ''
 
   await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
@@ -99,7 +99,7 @@ case 'setautor': {
         isForwarded: true,
         forwardedNewsletterMessageInfo: {
           newsletterJid: '120363422673025255@newsletter',
-          newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+          newsletterName: '✐ 𝐎𝐟𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
           serverMessageId: 100
         }
       }
