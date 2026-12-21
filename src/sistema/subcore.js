@@ -1,6 +1,6 @@
 /*
  # ------------√ ×------------
-    # Sockets Core System
+    # Sockets System
     # Creador: Xrljosedv Solo Para Killua-Wa
  # ------------√ ×------------
 */
