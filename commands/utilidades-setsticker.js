@@ -1,12 +1,8 @@
 // category: utilidades
 case 'setautor': {
-  const desc = 'ᴄᴀᴍʙɪᴀʀ ᴀᴜᴛᴏʀ ᴅᴇ sᴛɪᴄᴋᴇʀ'
+  const desc = 'ᴄᴀᴍʙɪᴀʀ ᴘᴀᴄᴋ ᴅᴇ sᴛɪᴄᴋᴇʀ'
 
   const fs = (await import('node:fs')).default
-  const path = (await import('node:path')).default
-  const os = (await import('node:os')).default
-  const { exec } = await import('node:child_process')
-  const { promisify } = await import('node:util')
   const { downloadMediaMessage } = await import('@whiskeysockets/baileys')
 
   const ctxInfo = msg.message?.extendedTextMessage?.contextInfo
@@ -18,7 +14,7 @@ case 'setautor': {
   const quoted = ctxInfo?.quotedMessage
 
   if (!quoted) {
-    return reply(`🌾 *Responde a un sticker usando* \`${usedPrefix}setautor <autor>\``)
+    return reply(`🌾 *Responde a un sticker usando* \`${usedPrefix}setautor <nombre>\``)
   }
 
   const unwrap = (raw) => {
@@ -43,22 +39,28 @@ case 'setautor': {
   }
 
   const inner = unwrap(quoted)
-  const tipo = ['stickerMessage', 'imageMessage'].find(t => inner?.[t])
-
-  if (!tipo) {
-    return reply('⚠️ *Debes responder a un sticker o a una imagen.*')
+  const stickerMsg = inner?.stickerMessage
+  if (!stickerMsg) {
+    return reply('⚠️ *Debes responder a un sticker.*')
   }
 
-  const autor = (q || '').trim() || '𝕯ᴇᴠɪɪ'
-  const pack = global.packname || 'Killua-AiCore'
+  // 🔴 Nombre del pack y autor: "Nombre/Autor" o solo "Nombre"
+  const [nombreArg, autorArg] = (q || '').split('/').map(s => s.trim())
+  const packName = nombreArg || global.packname || 'Killua-AiCore'
+  const packAuthor = autorArg || global.dev || '𝕯ᴇᴠɪɪ'
 
   await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
-  let tmpIn, tmpOut
-
   try {
     const media = await downloadMediaMessage(
-      { key: { remoteJid: from, id: ctxInfo.stanzaId || msg.key.id, ...(ctxInfo.participant && { participant: ctxInfo.participant }) }, message: inner },
+      {
+        key: {
+          remoteJid: from,
+          id: ctxInfo.stanzaId || msg.key.id,
+          ...(ctxInfo.participant && { participant: ctxInfo.participant })
+        },
+        message: inner
+      },
       'buffer',
       {},
       { logger: { level: 'silent' } }
@@ -66,33 +68,17 @@ case 'setautor': {
 
     if (!media || !media.length) throw new Error('No se pudo descargar el sticker')
 
-    const sonido = inner?.stickerMessage?.sound || quoted?.stickerMessage?.sound || null
-
-    const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-    tmpIn = path.join(os.tmpdir(), `${uid}_in`)
-    tmpOut = path.join(os.tmpdir(), `${uid}_out.webp`)
-
-    if (tipo === 'imageMessage') {
-      fs.writeFileSync(tmpIn, media)
-      const execPromise = promisify(exec)
-      await execPromise(`ffmpeg -y -i "${tmpIn}" -vcodec libwebp -filter:v "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black@0" -lossless 0 -q:v 70 -loop 0 -preset picture -an -vsync 0 "${tmpOut}"`)
-    } else {
-      fs.writeFileSync(tmpOut, media)
-    }
-
-    const stickerBuffer = fs.readFileSync(tmpOut)
-
     const webpmux = await import('node-webpmux')
     const Image = webpmux.default?.Image || webpmux.Image
     const img = new Image()
 
-    await img.load(stickerBuffer)
+    await img.load(media)
 
     const json = Buffer.from(JSON.stringify({
-      'sticker-pack-id': 'Killua-AiCore',
-      'sticker-pack-name': pack,
-      'sticker-pack-publisher': autor,
-      emojis: ['✨']
+      'sticker-pack-id': 'Killua-AiCore-' + Date.now(),
+      'sticker-pack-name': packName,
+      'sticker-pack-publisher': packAuthor,
+      emojis: ['✨', '🌩️']
     }))
 
     const exifAttr = Buffer.from([
@@ -106,7 +92,7 @@ case 'setautor': {
     img.exif = exif
     const finalSticker = await img.save(null)
 
-    const envio = {
+    await conn.sendMessage(from, {
       sticker: finalSticker,
       contextInfo: {
         forwardingScore: 1,
@@ -117,11 +103,7 @@ case 'setautor': {
           serverMessageId: 100
         }
       }
-    }
-
-    if (sonido) envio.sound = sonido
-
-    await conn.sendMessage(from, envio, { quoted: msg })
+    }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
@@ -129,9 +111,6 @@ case 'setautor': {
     console.error('Error en setautor:', e?.message)
     await reply(`> ✐ \`Error:\` *${e.message}*`)
     await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
-  } finally {
-    try { if (tmpIn && fs.existsSync(tmpIn)) fs.unlinkSync(tmpIn) } catch {}
-    try { if (tmpOut && fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut) } catch {}
   }
   break
 }
