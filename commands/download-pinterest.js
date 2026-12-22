@@ -28,12 +28,24 @@ case 'pin': {
 ┃ \`Fuente\`: *Pinterest*
 *┗━━━━❏*
 
-> Pedido por: *@${sender.split('@')[0]}*
-> Usa: \`${usedPrefix}pin <texto>\``
+> *Pedido por:* @${sender.split('@')[0]}
+> *Pide otra imagen usando:* \`${usedPrefix}pin\``
+
+    const contextInfo = {
+      forwardingScore: 1,
+      isForwarded: true,
+      forwardedNewsletterMessageInfo: {
+        newsletterJid: '120363422673025255@newsletter',
+        newsletterName: '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️',
+        serverMessageId: 100
+      }
+    }
 
     await conn.sendMessage(from, {
       image: { url: urls[0] },
-      caption
+      caption,
+      mentions: [sender],
+      contextInfo
     }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
