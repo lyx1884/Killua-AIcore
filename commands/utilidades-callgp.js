@@ -93,10 +93,10 @@ case 'callgp': {
           '-x264-params', 'repeat-headers=1:aud=1', '-t', '480', '-f', 'h264', videoPath
         )
       }
-      if (aStream) {
+            if (aStream) {
         ffArgs.push(
           '-map', `0:${aStream.index}`, '-vn', '-sn', '-dn',
-          '-af', 'aresample=24000:async=1:first_pts=0,highpass=f=80,lowpass=f=8000,dynaudnorm=f=150:g=15',
+          '-af', 'aresample=24000:async=1:first_pts=0',
           '-ac', '1', '-ar', '24000',
           '-c:a', 'pcm_s16le', '-t', '480', '-f', 's16le', audioPath
         )
