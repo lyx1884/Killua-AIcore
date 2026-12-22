@@ -1,7 +1,7 @@
 // category: info
 case 'link': {
   const desc = 'ʟɪɴᴋs ᴏғɪᴄɪᴀʟ'
-  const { generateWAMessageFromContent, proto } = await import('@whiskeysockets/baileys')
+  const { generateWAMessageFromContent, prepareWAMessageMedia, proto } = await import('@whiskeysockets/baileys')
 
   const caption = `*┏━━━━❏*
 ┃ \`Grupo\`: *Oficial de Killua*
@@ -17,11 +17,19 @@ case 'link': {
     })
   })
 
+  const media = await prepareWAMessageMedia(
+    { image: { url: 'https://cdn.nexylight.xyz/files/jh7j3j0t.jpeg' } },
+    { upload: conn.waUploadToServer }
+  )
+
   const message = generateWAMessageFromContent(from, {
     interactiveMessage: proto.Message.InteractiveMessage.create({
       body: { text: caption },
       footer: { text: 'Killua-AiV2' },
-      header: { hasMediaAttachment: false },
+      header: {
+        hasMediaAttachment: true,
+        imageMessage: media.imageMessage
+      },
       nativeFlowMessage: {
         buttons: [
           button('𝐔𝐍𝐈𝐑𝐒𝐄 𝐀𝐋 𝐆𝐑𝐔𝐏𝐎', 'https://chat.whatsapp.com/GcKYCybjR5qCEhvqUtomjM'),
