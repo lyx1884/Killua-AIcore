@@ -1,10 +1,9 @@
 // category: utilidades
-case 'ia':
-case 'killua': {
+case 'ia': {
     const desc = 'ᴄᴏɴᴠᴇʀsᴀ ᴄᴏɴ ɪᴀ'
 
     if (!args[0]) {
-        return reply(`*🍂 Escribe tu pregunta*\n\n*Ejemplo:*\n\`.ia ¿Como Hacer un pastel?)
+        return reply(`*🍂 Escribe tu pregunta*\n\n*Ejemplo:*\n\`.ia ¿Como hacer un pastel?\``)
     }
 
     const query = args.join(' ')
