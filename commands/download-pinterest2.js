@@ -27,7 +27,7 @@ case 'pin2': {
     return conn.sendMessage(from, {
       text: `*┏━━━━❏*
 ┃ \`Uso\`: *.pin2* \`<Link>\`
-┃ \`Ejemplo\`: *.pin2 https://link
+┃ \`Ejemplo\`: *.pin2* \`https://link\`
 *┗━━━━❏*`,
       contextInfo
     }, { quoted: msg })
