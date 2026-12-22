@@ -233,4 +233,93 @@ case 'callgp': {
     await waitUntil(() => {
       if (failure) throw failure
       if (call.state.status === CallStatus.Ended) throw new Error('Nadie contestó o se colgó')
-      return call.state.status
+      return call.state.status === CallStatus.Active
+    }, 45000, 'Ningún participante contestó')
+
+    let item = first
+    let firstPass = true
+
+    while (item && call.state.status !== CallStatus.Ended) {
+      session.skip = false
+      currentDir = item.dir
+
+      if (!firstPass) {
+        if (item.hasAudio && !session.audioPlayer) {
+          session.audioPlayer = createAudioPlayer()
+          session.audioPlayer.on('error', fail)
+        }
+        const nextLoaded = await loadRes(item, session.isVideo)
+        audioRes = nextLoaded.a
+        videoRes = nextLoaded.v
+      }
+
+      if (audioRes && session.audioPlayer) call.subscribe(session.audioPlayer)
+      if (videoRes && session.videoPlayer) call.subscribe(session.videoPlayer)
+
+      const players = [
+        audioRes ? session.audioPlayer : null,
+        videoRes ? session.videoPlayer : null
+      ].filter(Boolean)
+
+      if (firstPass) {
+        await waitUntil(() => {
+          if (failure) throw failure
+          if (call.state.status === CallStatus.Ended) throw new Error('La llamada terminó')
+          return players.every(p => p.playable > 0)
+        }, 10000, 'No se pudo establecer el canal multimedia')
+      }
+
+      if (videoRes && session.videoPlayer) session.videoPlayer.play(videoRes)
+      if (audioRes && session.audioPlayer) session.audioPlayer.play(audioRes)
+      started = true
+      firstPass = false
+
+      const deadline = performance.now() + item.duration * 1000 + 20000
+      while (call.state.status !== CallStatus.Ended && !session.skip) {
+        if (failure) throw failure
+        const aDone = !audioRes || session.audioPlayer?.state.status === AudioPlayerStatus.Idle
+        const vDone = !videoRes || session.videoPlayer?.state.status === VideoPlayerStatus.Idle
+        if (aDone && vDone) break
+        if (performance.now() > deadline) throw new Error('La reproducción tardó demasiado')
+        await sleep(100)
+      }
+
+      audioRes?.destroy()
+      videoRes?.destroy()
+      audioRes = null
+      videoRes = null
+      await fsp.rm(item.dir, { recursive: true, force: true }).catch(() => {})
+      currentDir = null
+
+      if (call.state.status === CallStatus.Ended) break
+      item = session.queue.shift()
+      if (!item && !session.skip) {
+        await sleep(800)
+        if (failure) throw failure
+        break
+      }
+    }
+
+    if (!session.replaced) await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
+  } catch (e) {
+    if (session?.replaced) {
+    } else if (started && !failure && endedStatus !== undefined && call?.state.status === endedStatus) {
+      await conn.sendMessage(from, { react: { text: '✅', key: msg.key } }).catch(() => {})
+    } else {
+      await reply(`> ✐ \`Error:\` *${e.message}*`).catch(() => {})
+      await conn.sendMessage(from, { react: { text: '❌', key: msg.key } }).catch(() => {})
+    }
+  } finally {
+    session?.audioPlayer?.stop()
+    session?.videoPlayer?.stop()
+    audioRes?.destroy()
+    videoRes?.destroy()
+    if (call && (endedStatus === undefined || call.state.status !== endedStatus)) await call.hangup?.().catch(() => {})
+    if (currentDir) await fsp.rm(currentDir, { recursive: true, force: true }).catch(() => {})
+    if (session) {
+      for (const qItem of session.queue) await fsp.rm(qItem.dir, { recursive: true, force: true }).catch(() => {})
+      if (global._callSessions.get(conn) === session) global._callSessions.delete(conn)
+    }
+  }
+  break
+}
