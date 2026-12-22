@@ -8,14 +8,23 @@ case 'pin': {
   try {
     let results = []
 
+    // API 1: Stephany
     try {
-      const res = await axios.get(`https://sylphyy.xyz/search/pinterest?q=${encodeURIComponent(q)}&api_key=${global.apikey}`, { timeout: 20000 })
-      const d = res.data
-      results = d?.result || d?.data || d?.results || d?.pins || []
-      if (!Array.isArray(results)) results = results?.pins || []
+      const res1 = await axios.get(`https://api.stephany.shop/search/pinterest?q=${encodeURIComponent(q)}&limit=10`, { timeout: 20000 })
+      const d1 = res1.data
+      const arr1 = d1?.result || d1?.data || d1?.results || d1?.pins || []
+      if (Array.isArray(arr1)) results.push(...arr1)
     } catch (e) {}
 
-    if (!Array.isArray(results) || results.length === 0) {
+    // API 2: Sylphyy
+    try {
+      const res2 = await axios.get(`https://sylphyy.xyz/search/pinterest?q=${encodeURIComponent(q)}&api_key=${global.apikey}`, { timeout: 20000 })
+      const d2 = res2.data
+      const arr2 = d2?.result || d2?.data || d2?.results || d2?.pins || []
+      if (Array.isArray(arr2)) results.push(...arr2)
+    } catch (e) {}
+
+    if (!results.length) {
       await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
       return reply('✐ No se encontraron resultados en Pinterest')
     }
@@ -39,25 +48,24 @@ case 'pin': {
         return { url, link, title }
       })
       .filter(x => x.url && typeof x.url === 'string' && x.url.startsWith('http'))
-      .slice(0, 10)
+      .slice(0, 5)
 
     if (!validos.length) {
       await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
       return reply('✐ No se pudo obtener imágenes válidas de Pinterest')
     }
 
-    const album = validos.map(x => ({
-      image: { url: x.url },
-      caption: `*${x.title}*\n${x.link}`
-    }))
-
-    await conn.sendMessage(from, {
-      album,
-      caption: `*┏━━━━❏*
-┃ \`Búsqueda\`: *${q}*
-┃ \`Imágenes\`: *${validos.length}*
+    for (const img of validos) {
+      const caption = `*┏━━━━❏*
+┃ \`Título\`: *${img.title}*
+┃ \`Enlace\`: *${img.link}*
 *┗━━━━❏*`
-    }, { quoted: msg })
+
+      await conn.sendMessage(from, {
+        image: { url: img.url },
+        caption
+      }, { quoted: msg })
+    }
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
