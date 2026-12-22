@@ -8,39 +8,54 @@ case 'pin': {
   try {
     let results = []
 
-    try {
-      const res = await axios.get(`https://api.stephany.shop/search/pinterest?q=${encodeURIComponent(q)}&limit=10`, { timeout: 20000 })
-      results = res.data?.result || res.data?.data || res.data?.results || []
-    } catch (e) {
-      console.log('Pinterest Stephany falló:', e.message)
+    const [r1, r2] = await Promise.allSettled([
+      axios.get(`https://api.stephany.shop/search/pinterest?q=${encodeURIComponent(q)}&limit=10`, { timeout: 20000 }),
+      axios.get(`https://sylphyy.xyz/search/pinterest?q=${encodeURIComponent(q)}&api_key=${global.apikey}`, { timeout: 20000 })
+    ])
+
+    if (r1.status === 'fulfilled') {
+      const d = r1.value.data
+      const arr = d?.result || d?.data || d?.results || d?.pins || []
+      if (Array.isArray(arr)) results.push(...arr)
+    } else {
+      console.log('Stephany falló:', r1.reason?.message)
     }
 
-    if (!Array.isArray(results) || results.length === 0) {
-      try {
-        const res2 = await axios.get(`https://sylphyy.xyz/search/pinterest?q=${encodeURIComponent(q)}&api_key=${global.apikey}`, { timeout: 20000 })
-        results = res2.data?.result || res2.data?.data || res2.data?.results || []
-      } catch (e) {
-        console.log('Pinterest Sylphyy falló:', e.message)
-      }
+    if (r2.status === 'fulfilled') {
+      const d = r2.value.data
+      const arr = d?.result || d?.data || d?.results || d?.pins || []
+      if (Array.isArray(arr)) results.push(...arr)
+    } else {
+      console.log('Sylphyy falló:', r2.reason?.message)
     }
 
-    if (!Array.isArray(results) || results.length === 0) {
+    if (!results.length) {
       await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
-      return reply('✐ No se encontraron resultados')
+      return reply('✐ No se encontraron resultados en ninguna API')
     }
 
     const validos = results
-      .map(r => ({
-        url: r.image_large_url || r.image || r.image_url || r.url || r.media || r.thumbnail,
-        title: r.title || r.desc || 'Pinterest',
-        link: r.pin_url || r.link || r.url || ''
-      }))
-      .filter(x => x.url && typeof x.url === 'string')
+      .map(r => {
+        const url = r.image_large_url
+          || r.image
+          || r.image_url
+          || r.imageUrl
+          || r.cover
+          || r.thumbnail
+          || r.url
+          || r.media
+          || r.original
+          || r.src
+        const link = r.pin_url || r.link || r.url || r.pin || ''
+        const title = r.title || r.desc || r.description || 'Pinterest'
+        return { url, link, title }
+      })
+      .filter(x => x.url && typeof x.url === 'string' && x.url.startsWith('http'))
       .slice(0, 10)
 
     if (!validos.length) {
       await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
-      return reply('✐ No se pudo obtener imágenes de Pinterest')
+      return reply('✐ No se pudo obtener imágenes válidas de Pinterest')
     }
 
     const album = validos.map(x => ({
