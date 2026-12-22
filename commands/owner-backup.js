@@ -24,34 +24,31 @@ case 'backup': {
   }
 
   try {
-    const root = process.cwd()
-    const zipName = `backup-${global.botName || 'Killua'}-${Date.now()}.zip`
-    const outDir = os.tmpdir()
-    const zipPath = path.join(outDir, zipName)
+    if (!global.backupCount) global.backupCount = 0
+    global.backupCount++
 
-    await exec('zip', ['-r', zipPath, '.', '-x', 'node_modules/*', '-x', '*.zip', '-x', '.git/*'], {
+    const num = global.backupCount
+    const root = process.cwd()
+    const tarName = `backup#${num}-${global.botName || 'Killua'}.tar.gz`
+    const tarPath = path.join(os.tmpdir(), tarName)
+
+    await exec('git', ['archive', '--format=tar.gz', '-o', tarPath, 'HEAD'], {
       cwd: root,
       timeout: 180000,
       maxBuffer: 10 * 1024 * 1024
-    }).catch(async () => {
-      const tarPath = zipPath.replace(/\.zip$/, '.tar.gz')
-      await exec('tar', ['-czf', tarPath, '--exclude=node_modules', '--exclude=.git', '.'], {
-        cwd: root,
-        timeout: 180000
-      })
-      throw new Error('ZIP no disponible, se generó TAR en: ' + tarPath)
     })
 
-    const stat = fs.statSync(zipPath)
+    const stat = fs.statSync(tarPath)
     if (stat.size < 100) throw new Error('El backup está vacío.')
 
     await conn.sendMessage(from, {
-      document: fs.readFileSync(zipPath),
-      mimetype: 'application/zip',
-      fileName: zipName,
+      document: fs.readFileSync(tarPath),
+      mimetype: 'application/gzip',
+      fileName: tarName,
       caption: `*┏━━━━❏*
-┃ \`Backup\`: *${zipName}*
+┃ \`Backup\`: *backup#${num}*
 ┃ \`Tamaño\`: *${(stat.size / 1024 / 1024).toFixed(2)} MB*
+┃ \`Origen\`: *GitHub*
 ┃ \`Fuente\`: *${global.botName || 'Killua-AI'}*
 *┗━━━━❏*
 
@@ -60,7 +57,7 @@ case 'backup': {
       contextInfo
     }, { quoted: msg })
 
-    fs.unlinkSync(zipPath)
+    fs.unlinkSync(tarPath)
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
   } catch (e) {
