@@ -1,6 +1,6 @@
 // category: info
 case 'link': {
-  const desc = 'ʟɪɴᴋs ᴅᴇʟ ɢʀᴜᴘᴏ ʏ ᴄᴀɴᴀʟ'
+  const desc = 'ʟɪɴᴋs ᴏғɪᴄᴀʟ'
 
   const contextInfo = {
     forwardingScore: 1,
