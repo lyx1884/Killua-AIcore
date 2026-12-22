@@ -76,7 +76,6 @@ case 'pin2': {
         caption: `*┏━━━━❏*
 ┃ \`Video\`: *Pinterest*
 ┃ \`Calidad\`: *HD*
-┃ \`Fuente\`: *Pinterest*
 *┗━━━━❏*
 
 > Pedido por: *@${sender.split('@')[0]}*
