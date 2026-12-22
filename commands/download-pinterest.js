@@ -21,9 +21,8 @@ case 'pin': {
       return reply('✐ No se pudieron obtener las imágenes')
     }
 
-    const album = urls.map((url, i) => ({
-      image: { url },
-      caption: `*${q}* (${i + 1}/${urls.length})`
+    const album = urls.map(url => ({
+      image: { url }
     }))
 
     await conn.sendMessage(from, {
