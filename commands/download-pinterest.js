@@ -21,17 +21,28 @@ case 'pin': {
       return reply('✐ No se pudieron obtener las imágenes')
     }
 
-    const album = urls.map(url => ({
-      image: { url }
-    }))
-
-    await conn.sendMessage(from, {
-      album,
-      caption: `*┏━━━━❏*
+    const caption = `*┏━━━━❏*
 ┃ \`Búsqueda\`: *${q}*
 ┃ \`Imágenes\`: *${urls.length}*
 *┗━━━━❏*`
-    }, { quoted: msg })
+
+    if (typeof conn.sendAlbumMessage === 'function') {
+      const album = urls.map(url => ({
+        image: { url }
+      }))
+
+      await conn.sendAlbumMessage(from, album, { quoted: msg, caption })
+    } else {
+      for (let i = 0; i < urls.length; i++) {
+        const mediaRes = await axios.get(urls[i], { responseType: 'arraybuffer', timeout: 30000 })
+        const buffer = Buffer.from(mediaRes.data)
+
+        await conn.sendMessage(from, {
+          image: buffer,
+          caption: i === 0 ? caption : ''
+        }, { quoted: msg })
+      }
+    }
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
