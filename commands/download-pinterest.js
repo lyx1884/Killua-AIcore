@@ -31,12 +31,37 @@ case 'pin': {
 > Pedido por: *@${sender.split('@')[0]}*
 > Usa: \`${usedPrefix}pin <texto>\``
 
-    const album = urls.map(url => ({ image: { url } }))
+    const buffers = []
+    for (const url of urls) {
+      try {
+        const imgRes = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 })
+        buffers.push(Buffer.from(imgRes.data))
+      } catch (err) {
+        console.log('Error descargando imagen:', err.message)
+      }
+    }
 
-    if (typeof conn.sendAlbumMessage === 'function') {
-      await conn.sendAlbumMessage(from, album, { quoted: msg, caption })
-    } else {
-      await conn.sendMessage(from, { album, caption }, { quoted: msg })
+    if (!buffers.length) {
+      await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
+      return reply('✐ No se pudieron descargar las imágenes')
+    }
+
+    const album = buffers.map(buf => ({ image: buf }))
+
+    try {
+      await conn.sendMessage(from, {
+        album,
+        caption
+      }, { quoted: msg })
+    } catch (albumErr) {
+      console.log('Album no soportado, enviando individuales:', albumErr.message)
+
+      for (let i = 0; i < buffers.length; i++) {
+        await conn.sendMessage(from, {
+          image: buffers[i],
+          caption: i === 0 ? caption : ''
+        }, { quoted: msg })
+      }
     }
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
