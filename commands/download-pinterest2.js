@@ -26,8 +26,8 @@ case 'pin2': {
   if (!urlMatch || !/(^|\.)pinterest\.[a-z.]+$|^pin\.it$/i.test(new URL(urlMatch[0]).hostname)) {
     return conn.sendMessage(from, {
       text: `*┏━━━━❏*
-┃ \`Uso\`: *.pin2 <enlace pin.it o búsqueda>*
-┃ \`Ejemplo\`: *.pin2 https://pin.it/3l0WmdivL*
+┃ \`Uso\`: *.pin2 <Link> o <búsqueda>*
+┃ \`Ejemplo\`: *.pin2 https://pin.it/link*
 *┗━━━━❏*`,
       contextInfo
     }, { quoted: msg })
