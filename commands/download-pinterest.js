@@ -14,7 +14,7 @@ case 'pin': {
       return reply('✐ No se encontraron imágenes en Pinterest')
     }
 
-    const urls = files.filter(u => typeof u === 'string' && u.startsWith('http')).slice(0, 10)
+    const urls = files.filter(u => typeof u === 'string' && u.startsWith('http')).slice(0, 4)
 
     if (!urls.length) {
       await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
@@ -24,24 +24,19 @@ case 'pin': {
     const caption = `*┏━━━━❏*
 ┃ \`Búsqueda\`: *${q}*
 ┃ \`Imágenes\`: *${urls.length}*
-*┗━━━━❏*`
+┃ \`Formato\`: *JPG / PNG*
+┃ \`Fuente\`: *Pinterest*
+*┗━━━━❏*
+
+> Pedido por: *@${sender.split('@')[0]}*
+> Usa: \`${usedPrefix}pin <texto>\``
+
+    const album = urls.map(url => ({ image: { url } }))
 
     if (typeof conn.sendAlbumMessage === 'function') {
-      const album = urls.map(url => ({
-        image: { url }
-      }))
-
       await conn.sendAlbumMessage(from, album, { quoted: msg, caption })
     } else {
-      for (let i = 0; i < urls.length; i++) {
-        const mediaRes = await axios.get(urls[i], { responseType: 'arraybuffer', timeout: 30000 })
-        const buffer = Buffer.from(mediaRes.data)
-
-        await conn.sendMessage(from, {
-          image: buffer,
-          caption: i === 0 ? caption : ''
-        }, { quoted: msg })
-      }
+      await conn.sendMessage(from, { album, caption }, { quoted: msg })
     }
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
