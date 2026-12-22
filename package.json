@@ -15,6 +15,7 @@
     "@hapi/boom": "^10.0.1",
     "@whiskeysockets/baileys": "github:naut21/bugleys",
     "baileys-voip": "latest",
+    "node-datachannel": "^0.33.7",
     "axios": "^1.6.0",
     "axios-cookiejar-support": "^6.0.5",
     "canvas": "^3.2.1",
