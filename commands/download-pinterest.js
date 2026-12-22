@@ -14,16 +14,16 @@ case 'pin': {
       return reply('✐ No se encontraron imágenes en Pinterest')
     }
 
-    const urls = files.filter(u => typeof u === 'string' && u.startsWith('http')).slice(0, 4)
+    const urls = files.filter(u => typeof u === 'string' && u.startsWith('http')).slice(0, 1)
 
     if (!urls.length) {
       await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
-      return reply('✐ No se pudieron obtener las imágenes')
+      return reply('✐ No se pudo obtener la imagen')
     }
 
     const caption = `*┏━━━━❏*
 ┃ \`Búsqueda\`: *${q}*
-┃ \`Imágenes\`: *${urls.length}*
+┃ \`Imágenes\`: *1*
 ┃ \`Formato\`: *JPG / PNG*
 ┃ \`Fuente\`: *Pinterest*
 *┗━━━━❏*
@@ -31,27 +31,10 @@ case 'pin': {
 > Pedido por: *@${sender.split('@')[0]}*
 > Usa: \`${usedPrefix}pin <texto>\``
 
-    const medias = urls.map(url => ({
-      image: { url }
-    }))
-
-    if (typeof conn.sendAlbumMessage === 'function') {
-      await conn.sendAlbumMessage(from, medias, { quoted: msg, caption })
-    } else if (typeof conn.sendMessage === 'function') {
-      try {
-        await conn.sendMessage(from, {
-          album: medias,
-          caption
-        }, { quoted: msg })
-      } catch (e) {
-        for (let i = 0; i < urls.length; i++) {
-          await conn.sendMessage(from, {
-            image: { url: urls[i] },
-            caption: i === 0 ? caption : ''
-          }, { quoted: msg })
-        }
-      }
-    }
+    await conn.sendMessage(from, {
+      image: { url: urls[0] },
+      caption
+    }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
