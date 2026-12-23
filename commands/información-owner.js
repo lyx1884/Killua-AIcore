@@ -5,7 +5,7 @@ case 'owner': {
   
   const caption = `*┏━━━━❏*
 ┃ \`Creador\`: *Killua-AiCore*
-┃ \`Soporte\`: *Disponible 24/7*
+┃ \`Soporte\`: *Disponible*
 ┃ \`Ayuda\`: *Dudas y reportes*
 *┗━━━━❏*`
   const button = (display_text, url) => ({
