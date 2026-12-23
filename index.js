@@ -32,7 +32,6 @@ import { promisify } from 'util'
 import yts from 'yt-search'
 import { Sticker, StickerTypes } from 'wa-sticker-formatter'
 import printLog from './src/sistema/consola.js'
-import printLog from './src/sistema/consola.js'
 import { handleGroupParticipants } from './src/sistema/events.js'
 global.handleGroupParticipants = handleGroupParticipants
 import readline from 'readline'
