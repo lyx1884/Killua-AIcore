@@ -10,7 +10,7 @@ const colors = {
 
 export default async function printLog(m, conn) {
   const botName = global.botName || "Killua-Wa"
-  const devName = global.dev || "leoxito.Dev"
+  const devName = global.dev || "leoxit.Dev"
   const pushName = m.pushName || 'Usuario'
   const sender = ((m.key && (m.key.participant || m.key.remoteJid)) || '').split('@')[0]
   const type = Object.keys(m.message || {})[0] || 'Desconocido'
@@ -49,7 +49,7 @@ export default async function printLog(m, conn) {
   console.log('')
   console.log(colors.border(`╭${lineM}`))
   console.log(colors.border(`┊ ${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
-  console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('        C O N S O L A       ')}`))
+  console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('        C O N S O L A         ')}`))
   console.log(colors.border(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
   console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.gray(`Bot: ${me} ~ ${botName}`)}`))
   console.log(colors.border(`┊ ${chalk.blueBright('┊')} ${chalk.gray(`Bot Link: wa.me/${me}`)}`))
