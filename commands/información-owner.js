@@ -1,9 +1,8 @@
 // category: info
-case 'contacto':
-case 'escribeme': {
+case 'owner': {
   const desc = 'ᴄᴏɴᴛᴀᴄᴛᴏ ᴅᴇʟ ᴄʀᴇᴀᴅᴏʀ'
   const { generateWAMessageFromContent, prepareWAMessageMedia, proto } = await import('@whiskeysockets/baileys')
-
+  
   const caption = `*┏━━━━❏*
 ┃ \`Creador\`: *Killua-AiCore*
 ┃ \`Soporte\`: *Disponible 24/7*
