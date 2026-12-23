@@ -1,4 +1,4 @@
-// index.js pedorro
+// index pedorro
 process.env.TMPDIR = './temp'
 
 import {
@@ -554,21 +554,36 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
 
         printLog(msg, conn)
 
-        // ===== SETPRIMARY FILTER =====
+        // ===== SETPRIMARY FILTER (con logs debug) =====
         if (isGroup && global.db.data.chats[from]?.primaryBot) {
             const primary = decodeJid(global.db.data.chats[from].primaryBot)
             const myId = decodeJid(conn.user?.id || '')
             const myLid = decodeJid(conn.user?.lid || '')
             const iAmPrimary = (myId === primary || myLid === primary)
 
+            console.log('[filter-primary]', {
+                from_tail: from.slice(-15),
+                primary,
+                primary_raw: global.db.data.chats[from].primaryBot,
+                myId,
+                myLid,
+                iAmPrimary,
+                bodyPreview: body.slice(0, 50)
+            })
+
             if (!iAmPrimary) {
                 const matchedPrefix = prefixList.find(p => body.startsWith(p)) || ''
                 const cmdCheck = matchedPrefix
                     ? body.slice(matchedPrefix.length).trim().split(/ +/)[0].toLowerCase()
                     : ''
+                console.log('[filter-primary] no soy primario, cmdCheck:', cmdCheck)
                 if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary') {
+                    console.log('[filter-primary] bloqueando comando')
                     return
                 }
+                console.log('[filter-primary] dejando pasar setprimary/delprimary')
+            } else {
+                console.log('[filter-primary] soy primario, paso libre')
             }
         }
         // ===== /SETPRIMARY FILTER =====
