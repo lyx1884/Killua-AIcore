@@ -24,8 +24,6 @@ case 'insta': {
 
     const d = resFaa.data
 
-    console.log('API-FAA RESPONSE:', JSON.stringify(d, null, 2).slice(0, 2000))
-
     const buscarUrl = (obj) => {
       if (!obj) return null
       if (typeof obj === 'string' && /^https?:\/\//.test(obj) && /\.(mp4|m3u8|webm|mov)/i.test(obj)) return obj
