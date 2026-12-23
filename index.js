@@ -452,7 +452,10 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     const isMainBot = conn === global.mainConn
     const botKey = decodeJid(conn.user?.id || '')
 
-    const prefixList = conn.isSocket ? [conn.prefix || '!'] : (Array.isArray(global.prefix) ? global.prefix : [global.prefix || '!'])
+    const prefixList = conn.isSocket
+        ? [conn.prefix || '!']
+        : (Array.isArray(global.prefix) ? global.prefix : [global.prefix || '!'])
+
     const usedPrefix = customPrefix || prefixList.find(p => {
         const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
         return body.startsWith(p)
@@ -549,6 +552,25 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         body = typeof body === 'string' ? body.trim() : ''
 
         printLog(msg, conn)
+
+        // ===== SETPRIMARY FILTER =====
+        if (isGroup && global.db.data.chats[from]?.primaryBot) {
+            const primary = decodeJid(global.db.data.chats[from].primaryBot)
+            const myId = decodeJid(conn.user?.id || '')
+            const myLid = decodeJid(conn.user?.lid || '')
+            const iAmPrimary = (myId === primary || myLid === primary)
+
+            if (!iAmPrimary) {
+                const matchedPrefix = prefixList.find(p => body.startsWith(p)) || ''
+                const cmdCheck = matchedPrefix
+                    ? body.slice(matchedPrefix.length).trim().split(/ +/)[0].toLowerCase()
+                    : ''
+                if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary') {
+                    return
+                }
+            }
+        }
+        // ===== /SETPRIMARY FILTER =====
 
         if (isGroup && global.db.data.chats[from]?.antilink && !isOwner) {
             const enlaces = detectarEnlaces(body)
