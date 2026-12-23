@@ -147,6 +147,18 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
             console.error(chalk.red(`[SOCKET ERROR]`), e)
         }
     })
+
+    sock.ev.on('group-participants.update', async (update) => {
+        try {
+            if (typeof global.handleGroupParticipants === 'function') {
+                await global.handleGroupParticipants(sock, update)
+            } else {
+                console.error('[ SOCKET ] handleGroupParticipants no está disponible')
+            }
+        } catch (e) {
+            console.error('[ SOCKET ] Error en group-participants:', e)
+        }
+    })
 }
 
 async function assistant_accessSocket(options) {
