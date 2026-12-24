@@ -682,8 +682,8 @@ const MINI_MENU_SECTIONS = [
     ]],
     ['𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄', '> *_✐Auto-respuesta IA (privados y menciones en grupos) y ausencia automática._*', [
         ['mb ausente on/off', 'Activar o desactivar modo ausente manual'],
-        ['mb ausencia on/off privado', 'Responder o no en chats privados'],
-        ['mb ausencia on/off grupos', 'Responder o no a menciones/respuestas en grupos'],
+        ['mb ausencia on/off privado', 'Responder o no en chats privados ({p}mb privado on/off)'],
+        ['mb ausencia on/off grupos', 'Responder o no a menciones/respuestas en grupos ({p}mb grupos on/off)'],
         ['mb ausente auto on/off|<min>', 'Ausencia automática tras minutos inactivo'],
         ['mb ausente ia on/off', 'Activar o desactivar respuestas con IA'],
         ['mb ausente prompt <texto>', 'Personalidad de la IA ausente'],
@@ -761,6 +761,31 @@ export function awayStatusText(s = getMiniState(), p = '.') {
     ].join('\n')
 }
 
+// Indicador en vivo 🟢/🔴 para cada opción activable del menú
+function menuItemStatus(cmd, s) {
+    const on = (v) => v ? '🟢' : '🔴'
+    switch (cmd) {
+        case 'mb pausar':
+        case 'mb reanudar':
+            return s.paused ? '🔴 Pausado' : '🟢 Activo'
+        case 'mb modo privado':
+        case 'mb modo publico':
+            return s.onlyOwner ? '🔴 Solo owner' : '🟢 Público'
+        case 'mb ausente on/off':
+            return isAwayActive(s) ? '🟢 Activo' : '🔴 Inactivo'
+        case 'mb ausencia on/off privado':
+            return on(s.away.replyPrivate)
+        case 'mb ausencia on/off grupos':
+            return on(s.away.replyGroups)
+        case 'mb ausente auto on/off|<min>':
+            return on(s.away.autoEnabled) + ' ' + s.away.autoMinutes + 'm'
+        case 'mb ausente ia on/off':
+            return on(s.away.aiEnabled) + (s.away.aiEnabled ? ' ' + activeAiProvider(s) : '')
+        default:
+            return ''
+    }
+}
+
 export function miniMenuText(p) {
     const s = getMiniState()
     const dev = global.dev || 'Dev'
@@ -774,8 +799,9 @@ export function miniMenuText(p) {
         '┃ *Tipo* » `Mini-Bot Owner`',
         '┃ *Prefijo* » `' + p + '`',
         '┃ *Creador* » `' + dev + '`',
-        '┃ *Modo* » `' + modeLabel(s).replace(/[^\p{L} ()]/gu, '').trim() + '`',
-        '┃ *Ausente* » `' + awaySummaryLabel(s).replace(/[🟢🔴]/g, '').trim() + '`',
+        '┃ *Bot* » ' + (s.paused ? '🔴 `Pausado`' : '🟢 `Activo`'),
+        '┃ *Modo* » ' + (s.onlyOwner ? '🔴 `Solo owner`' : '🟢 `Público`'),
+        '┃ *Ausente* » ' + (isAwayActive(s) ? '🟢' : '🔴') + ' `' + awaySummaryLabel(s).replace(/[🟢🔴]/g, '').trim() + '`',
         '┃ *Upt* » `' + uptime + '`',
         '┃ *Hora* » `' + hora + '`',
         '*┗━━━━❏*'
@@ -784,7 +810,8 @@ export function miniMenuText(p) {
     const secciones = MINI_MENU_SECTIONS.map(([nombre, desc, items]) => {
         const lineas = [desc]
         for (const [cmd, d] of items) {
-            lineas.push('*ര* `' + p + cmd.replace(/\{p\}/g, p) + '` » *' + d.replace(/\{p\}/g, p) + '*')
+            const estado = menuItemStatus(cmd, s)
+            lineas.push('*ര* `' + p + cmd.replace(/\{p\}/g, p) + '` » *' + d.replace(/\{p\}/g, p) + '*' + (estado ? ' ' + estado : ''))
         }
         return '˚.⋆ֹ　 ꒰  ' + nombre + ' ꒱\n' + lineas.join('\n') + '\n\n'
     }).join('')
