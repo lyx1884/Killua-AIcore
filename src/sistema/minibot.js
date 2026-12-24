@@ -14,6 +14,7 @@ import { promisify } from 'util'
 import { fileURLToPath } from 'url'
 
 const execPromise = promisify(exec)
+const GIT_TIMEOUT_MS = 60000
 const execFilePromise = promisify(execFile)
 
 const __filename = fileURLToPath(import.meta.url)
@@ -447,6 +448,206 @@ export function listDirectory(root, rel) {
     return '📂 *Carpeta:* /' + (r.rel === '.' ? '' : r.rel) + '\n\n' + (lines.join('\n') || '(vacía)') + more + parent
 }
 
+const NAV_SKIP_DIRS = new Set(['node_modules', '.git', '.cache', 'tmp', 'temp', 'sessions', 'Sessions', 'session', 'Sockets-Sessions', 'minibot-session', 'auth', 'creds', 'coverage'])
+const navLists = new Map()
+const navListMessages = new Map()
+
+function navSensitive(name) {
+    const n = String(name || '').toLowerCase()
+    if (n.startsWith('.env')) return true
+    if (n.includes('creds') || n.includes('session') || n.includes('auth')) return true
+    if (n.endsWith('.key') || n.endsWith('.pem')) return true
+    return false
+}
+
+function navBlockedRel(rel) {
+    if (!rel || rel === '.') return false
+    return rel.split(/[\\/]/).some(part => NAV_SKIP_DIRS.has(part) || navSensitive(part))
+}
+
+function navMime(file) {
+    const ext = path.extname(file).toLowerCase()
+    const map = {
+        '.js': 'text/javascript', '.mjs': 'text/javascript', '.cjs': 'text/javascript', '.ts': 'text/plain',
+        '.json': 'application/json', '.txt': 'text/plain', '.md': 'text/markdown', '.css': 'text/css',
+        '.html': 'text/html', '.yml': 'text/yaml', '.yaml': 'text/yaml', '.svg': 'image/svg+xml',
+        '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+        '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.pdf': 'application/pdf', '.zip': 'application/zip'
+    }
+    return map[ext] || 'application/octet-stream'
+}
+
+function navAllDirs(base) {
+    const out = []
+    const walk = (dir, rel) => {
+        let entries = []
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+        entries.sort((a, b) => a.name.localeCompare(b.name))
+        for (const e of entries) {
+            if (!e.isDirectory() || e.isSymbolicLink()) continue
+            if (NAV_SKIP_DIRS.has(e.name) || navSensitive(e.name) || e.name.startsWith('.')) continue
+            const r = rel ? rel + '/' + e.name : e.name
+            out.push(r)
+            walk(path.join(dir, e.name), r)
+        }
+    }
+    walk(base, '')
+    return out
+}
+
+function navFindDirsByName(base, name) {
+    const target = String(name || '').toLowerCase()
+    return navAllDirs(base).filter(r => path.basename(r).toLowerCase() === target)
+}
+
+function navRemember(chat, items, kind, dir) {
+    navLists.set(chat, { items, kind, dir, at: Date.now() })
+}
+
+function navTrackMessage(res, chat) {
+    const id = res?.key?.id
+    if (id) {
+        navListMessages.set(id, chat)
+        if (navListMessages.size > 300) navListMessages.delete(navListMessages.keys().next().value)
+    }
+}
+
+function navHeader(title) {
+    return '*┏━━━━❏*\n┃ 📂 *Carpeta:* ' + title + '\n*┗━━━━❏*\n\n'
+}
+
+function navAllText(dirs, p) {
+    const lines = dirs.map((d, i) => '*[' + (i + 1) + ']* 📁 ' + d + '/')
+    return navHeader('𝐂𝐀𝐑𝐏𝐄𝐓𝐀𝐒 𝐃𝐄𝐋 𝐁𝐎𝐓 (' + dirs.length + ')') + (lines.join('\n') || '(no hay carpetas)') +
+        '\n\n> Para abrir una carpeta usa *' + p + 'mb carpeta <n°>* o *' + p + 'mb carpeta <nombre>*\n> También puedes responder a este mensaje con el número.'
+}
+
+function navFolderText(base, rel, p) {
+    const abs = rel === '.' ? base : path.join(base, rel)
+    const entries = fs.readdirSync(abs, { withFileTypes: true })
+        .filter(e => !NAV_SKIP_DIRS.has(e.name) && !navSensitive(e.name) && e.name !== '.git')
+    const dirs = entries.filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))
+    const files = entries.filter(e => !e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))
+    const items = []
+    const lines = []
+    for (const d of dirs) {
+        const r = rel === '.' ? d.name : rel + '/' + d.name
+        items.push({ type: 'dir', rel: r })
+        lines.push('*[' + items.length + ']* 📁 ' + d.name + '/')
+    }
+    for (const f of files) {
+        const r = rel === '.' ? f.name : rel + '/' + f.name
+        let size = ''
+        try { size = ' (' + fmtBytes(fs.statSync(path.join(abs, f.name)).size) + ')' } catch {}
+        items.push({ type: 'file', rel: r })
+        lines.push('*[' + items.length + ']* 📄 ' + f.name + size)
+    }
+    let up = ''
+    if (rel !== '.') up = '\n> Para volver a todas las carpetas usa *' + p + 'mb carpeta all*'
+    const text = navHeader('𝐂𝐀𝐑𝐏𝐄𝐓𝐀: /' + (rel === '.' ? '' : rel)) + (lines.join('\n') || '(vacía)') +
+        '\n\n> Elige con *' + p + 'mb carpeta <n°>* o responde a este mensaje con el número.\n> Si es un archivo te lo envío completo.' + up
+    return { text, items }
+}
+
+async function navSendFile(ctx, real, rel) {
+    const { conn, from, reply, msg } = ctx
+    const st = fs.statSync(real)
+    if (!st.isFile()) return reply('❌ Esa ruta no es un archivo.')
+    if (st.size > 95 * 1024 * 1024) return reply('❌ El archivo es demasiado grande para enviarlo.')
+    const buffer = fs.readFileSync(real)
+    const fileName = path.basename(real)
+    await conn.sendMessage(from, {
+        document: buffer,
+        fileName,
+        mimetype: navMime(fileName),
+        caption: '📄 */' + rel + '*\n┃ Tamaño: ' + fmtBytes(st.size) + '\n┃ Modificado: ' + st.mtime.toLocaleString('es-DO')
+    }, { quoted: msg })
+    return true
+}
+
+async function navOpenFolder(ctx, base, rel) {
+    const { reply, prefix, from } = ctx
+    const view = navFolderText(base, rel, prefix)
+    navRemember(from, view.items, 'folder', rel)
+    const res = await reply(view.text)
+    navTrackMessage(res, from)
+    return res
+}
+
+async function navShowAll(ctx, base) {
+    const { reply, prefix, from } = ctx
+    const dirs = navAllDirs(base)
+    navRemember(from, dirs.map(d => ({ type: 'dir', rel: d })), 'all', '.')
+    const res = await reply(navAllText(dirs, prefix))
+    navTrackMessage(res, from)
+    return res
+}
+
+async function navSelectNumber(ctx, n) {
+    const { reply, prefix, from } = ctx
+    const list = navLists.get(from)
+    if (!list) return reply('❌ No hay una lista de carpetas activa.\n> Usa *' + prefix + 'mb carpeta all* primero.')
+    if (!Number.isInteger(n) || n < 1 || n > list.items.length) return reply('❌ Número inválido. Elige un número entre *1* y *' + list.items.length + '*.')
+    const item = list.items[n - 1]
+    const r = safeResolve(PROJECT_ROOT, item.rel)
+    if (!r.ok) return reply('❌ ' + r.reason + '.')
+    if (navBlockedRel(r.rel)) return reply('❌ Esa ruta está protegida y no se puede mostrar.')
+    if (item.type === 'dir') return navOpenFolder(ctx, r.base, r.rel)
+    return navSendFile(ctx, r.real, r.rel)
+}
+
+async function navHandle(ctx, argRaw) {
+    const { reply, prefix } = ctx
+    const rootInfo = safeResolve(PROJECT_ROOT, '.')
+    if (!rootInfo.ok) return reply('❌ ' + rootInfo.reason + '.')
+    const base = rootInfo.base
+    const arg = String(argRaw || '').trim()
+    if (!arg || ['all', 'todo', 'todos', 'todas'].includes(arg.toLowerCase())) return navShowAll(ctx, base)
+
+    const numMatch = arg.match(/^\[?(\d+)\]?$/)
+    if (numMatch) return navSelectNumber(ctx, Number(numMatch[1]))
+
+    let requested = arg.replace(/\\/g, '/')
+    if (!path.isAbsolute(requested)) requested = requested.replace(/^\.\/+/, '').replace(/^\/+/, '').replace(/\/+$/, '')
+    if (requested.split('/').includes('..')) return reply('❌ No puedes salir de la carpeta raíz del bot.')
+    if (navBlockedRel(requested)) return reply('❌ Esa ruta está protegida y no se puede mostrar.')
+
+    let r = safeResolve(base, requested)
+    if (!r.ok && /no existe/i.test(r.reason) && !requested.includes('/')) {
+        const matches = navFindDirsByName(base, requested)
+        if (matches.length === 1) r = safeResolve(base, matches[0])
+        else if (matches.length > 1) {
+            return reply('❌ Hay varias carpetas llamadas *' + requested + '*:\n' + matches.map(m => '📁 ' + m).join('\n') + '\n> Escribe la ruta completa.')
+        }
+    }
+    if (!r.ok) return reply('❌ ' + r.reason + '.')
+    if (navBlockedRel(r.rel)) return reply('❌ Esa ruta está protegida y no se puede mostrar.')
+    const st = fs.statSync(r.real)
+    if (st.isDirectory()) return navOpenFolder(ctx, r.base, r.rel)
+    return navSendFile(ctx, r.real, r.rel)
+}
+
+export async function handleFolderNumberReply({ conn, msg, from, body, prefix = '.', reply: replyOverride }) {
+    try {
+        const m = String(body || '').match(/^\s*\[?(\d+)\]?\s*$/)
+        if (!m) return false
+        const ci = extractContextInfo(msg)
+        const quotedId = ci?.stanzaId
+        if (!quotedId || !navListMessages.has(quotedId)) return false
+        const reply = replyOverride || (async (text) => {
+            if (!text) return
+            const res = await conn.sendMessage(from, { text: String(text) }, { quoted: msg })
+            trackMiniBotSentMessage(res)
+            return res
+        })
+        await runMiniCommand({ conn, from, reply, prefix, msg }, { prefix, head: 'mb', sub: 'carpeta', args: [m[1]], text: m[1], body: '' , navNumber: Number(m[1]) })
+        return true
+    } catch (e) {
+        console.error('[MiniBot] selección por número:', e)
+        return false
+    }
+}
+
 function cpuTimes() {
     let idle = 0, total = 0
     for (const c of os.cpus() || []) {
@@ -570,38 +771,98 @@ async function doShutdown(reply) {
     setTimeout(() => runtime.shutdown(0), runtime.shutdownDelay)
 }
 
-async function pullTargetFallback(runCmd) {
-    try {
-        await runCmd('git rev-parse --abbrev-ref --symbolic-full-name @{u}')
-        return ''
-    } catch {}
-    try {
-        const branch = await runCmd('git rev-parse --abbrev-ref HEAD')
-        const remotes = (await runCmd('git remote')).split(/\r?\n/).filter(Boolean)
-        const remote = remotes.includes('origin') ? 'origin' : remotes[0]
-        if (remote && branch && branch !== 'HEAD') return remote + ' ' + branch
-    } catch {}
-    return ''
-}
+const updateRoot = () => runtime.gitRoot || PROJECT_ROOT
 
 async function doUpdate(reply, from) {
-    const runCmd = async (cmd) => {
+    const UPDATE_ROOT = updateRoot()
+    const git = async (args) => {
         try {
-            const { stdout } = await execPromise(cmd, { cwd: PROJECT_ROOT })
-            return String(stdout || '').trim()
+            const { stdout, stderr } = await execFilePromise('git', args, {
+                cwd: UPDATE_ROOT,
+                timeout: GIT_TIMEOUT_MS,
+                killSignal: 'SIGKILL',
+                maxBuffer: 10 * 1024 * 1024,
+                env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: 'echo', SSH_ASKPASS: 'echo', GCM_INTERACTIVE: 'never' }
+            })
+            return String(stdout || stderr || '').trim()
         } catch (e) {
+            if (e.killed || e.signal === 'SIGKILL') throw new Error('git ' + args[0] + ' tardó demasiado y fue cancelado (sin conexión o el servidor no responde)')
+            if (e.code === 'ENOENT') throw new Error('git no está instalado en el servidor')
             throw new Error(String(e.stderr || e.stdout || e.message).trim())
         }
     }
+    const fail = async (reason) => reply('❌ *No pude actualizar el bot:*\n' + shortGitError(reason))
+    const upToDate = async () => {
+        const hash = await git(['rev-parse', '--short', 'HEAD'])
+        let title = ''
+        try { title = await git(['log', '-1', '--pretty=%s']) } catch {}
+        return reply('*┏━━━━❏*\n┃ ✅ *𝐀𝐂𝐓𝐔𝐀𝐋𝐈𝐙𝐀𝐂𝐈Ó𝐍*\n*┗━━━━❏*\n\n*ര* *Commit actual:* `' + hash + '`\n*ര* *Último cambio:* ' + (title || 'sin título') + '\n\n> *El bot ya está actualizado.*')
+    }
     try {
-        const beforeHash = await runCmd('git rev-parse HEAD')
-        const fallback = await pullTargetFallback(runCmd)
-        const pullOutput = await runCmd('git pull' + (fallback ? ' ' + fallback : ''))
-        if (/Already up to date|Ya está actualizado/i.test(pullOutput)) {
-            return reply('ℹ️ *Killua* ya está actualizado.')
+        if (!fs.existsSync(path.join(UPDATE_ROOT, '.git'))) return fail('la carpeta del bot no es un repositorio git (no existe .git)')
+        try { await git(['rev-parse', 'HEAD']) } catch (e) { return fail(e.message) }
+        const beforeHash = await git(['rev-parse', 'HEAD'])
+
+        let remotes = []
+        try { remotes = (await git(['remote'])).split(/\r?\n/).filter(Boolean) } catch {}
+        if (!remotes.length) return fail('no hay ningún remoto configurado (git remote)')
+        const remote = remotes.includes('origin') ? 'origin' : remotes[0]
+        let branch = ''
+        try {
+            const up = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '`{u}'])
+            branch = up.includes('/') ? up.slice(up.indexOf('/') + 1) : ''
+        } catch {}
+        if (!branch) {
+            try { branch = await git(['rev-parse', '--abbrev-ref', 'HEAD']) } catch {}
         }
-        const afterHash = await runCmd('git rev-parse HEAD')
-        const diffOutput = await runCmd('git diff --name-status ' + beforeHash + ' ' + afterHash)
+        if (!branch || branch === 'HEAD') branch = 'main'
+
+        try { await git(['fetch', '--prune', remote, branch]) } catch (e) {
+            if (branch !== 'main' && /couldn't find remote ref|no se encontr/i.test(e.message)) {
+                branch = 'main'
+                try { await git(['fetch', '--prune', remote, branch]) } catch (e2) { return fail(e2.message) }
+            } else return fail(e.message)
+        }
+
+        const target = remote + '/' + branch
+        let incoming = ''
+        try { incoming = await git(['log', '--oneline', '--no-decorate', 'HEAD..' + target]) } catch (e) { return fail(e.message) }
+        const incomingLines = incoming ? incoming.split(/\r?\n/).filter(Boolean) : []
+        if (!incomingLines.length) return upToDate()
+
+        const ff = async () => {
+            try { await git(['merge', '--ff-only', target]); return null } catch (e) { return e.message }
+        }
+        let err = await ff()
+        let stashed = false
+        if (err && /local changes|cambios locales|would be overwritten|serían sobrescritos|Please commit|confirme|stash/i.test(err)) {
+            try {
+                const dirty = await git(['status', '--porcelain', '--untracked-files=no'])
+                if (dirty) {
+                    await git(['stash', 'push', '-m', 'minibot-actualizar'])
+                    stashed = true
+                    err = await ff()
+                }
+            } catch (e) { err = e.message }
+        }
+        if (err) {
+            try { await git(['merge', '--abort']) } catch {}
+            if (stashed) { try { await git(['stash', 'pop']) } catch {} }
+            return fail(err)
+        }
+        let stashNote = ''
+        if (stashed) {
+            try { await git(['stash', 'pop']) } catch (e) {
+                try { await git(['reset', '--hard', 'HEAD']) } catch {}
+                try { await git(['stash', 'drop']) } catch {}
+                stashNote = '\n> ⚠️ Tus cambios locales chocaban con la actualización y se reemplazaron por la versión nueva.'
+            }
+        }
+
+        const afterHash = await git(['rev-parse', 'HEAD'])
+        if (afterHash === beforeHash) return upToDate()
+        let diffOutput = ''
+        try { diffOutput = await git(['diff', '--name-status', beforeHash, afterHash]) } catch {}
         const changedLines = diffOutput ? diffOutput.split(/\r?\n/).filter(Boolean) : []
         const statusLabels = { A: '`Agregado`', M: '`Editado`', D: '`Eliminado`', R: '`Renombrado`', C: '`Copiado`' }
         const isPluginPath = (f) => { const n = f.replace(/\\/g, '/'); return n.startsWith('commands/') && n.endsWith('.js') }
@@ -614,28 +875,37 @@ async function doUpdate(reply, from) {
             if (k === 'R' && parts.length >= 3) {
                 const a = parts[1].replace(/\\/g, '/'), b = parts[2].replace(/\\/g, '/')
                 if (!isPluginPath(a) || !isPluginPath(b)) needsRestart = true
-                formatted.push('• [' + label + '] ' + a + ' -> ' + b)
+                formatted.push('*ര* [' + label + '] ' + a + ' -> ' + b)
             } else {
                 const f = (parts[1] || '').replace(/\\/g, '/')
                 if (!f) continue
                 if (!isPluginPath(f)) needsRestart = true
-                formatted.push('• [' + label + '] ' + f)
+                formatted.push('*ര* [' + label + '] ' + f)
             }
         }
-        if (typeof global.loadPlugins === 'function') global.loadPlugins()
-        const fileList = formatted.length ? formatted.join('\n') : '• Sin detalles de archivos'
+        try { if (typeof global.loadPlugins === 'function') await global.loadPlugins() } catch {}
+        const commits = incomingLines.slice(0, 15).map(l => '*ര* ' + l).join('\n') + (incomingLines.length > 15 ? '\n*ര* … y ' + (incomingLines.length - 15) + ' más' : '')
+        const fileList = formatted.length ? formatted.slice(0, 30).join('\n') + (formatted.length > 30 ? '\n*ര* … y ' + (formatted.length - 30) + ' más' : '') : '*ര* Sin detalles de archivos'
+        const head = '*┏━━━━❏*\n┃ ❇️ *𝐀𝐂𝐓𝐔𝐀𝐋𝐈𝐙𝐀𝐂𝐈Ó𝐍 𝐑𝐄𝐀𝐋𝐈𝐙𝐀𝐃𝐀*\n*┗━━━━❏*\n\n˚.⋆ֹ　 ꒰  `𝐍𝐔𝐄𝐕𝐎𝐒 𝐂𝐀𝐌𝐁𝐈𝐎𝐒` ꒱\n' + commits + '\n\n˚.⋆ֹ　 ꒰  `𝐀𝐑𝐂𝐇𝐈𝐕𝐎𝐒` ꒱\n' + fileList + stashNote
         if (needsRestart) {
             try { if (global.db?.write) await global.db.write() } catch {}
             await closePersonalQuietly()
-            fs.writeFileSync(path.join(PROJECT_ROOT, 'restart.json'), JSON.stringify({ from }))
-            await reply('❇️ *Actualización realizada*\n\n 📂*Archivos modificados:*\n' + fileList + '\n\n *🔄 Reiniciando El* `Sistema...`')
-            setTimeout(() => runtime.restart(0), 1000)
-        } else {
-            await reply('✅ *Actualización realizada*\n\n📂 *Archivos modificados:*\n' + fileList)
+            fs.writeFileSync(path.join(UPDATE_ROOT, 'restart.json'), JSON.stringify({ from }))
+            await reply(head + '\n\n> *🔄 Reinicio necesario.* Reiniciando el sistema, te aviso cuando esté en línea.')
+            setTimeout(() => runtime.restart(0), runtime.updateRestartDelay ?? 2500)
+            return
         }
+        return reply(head + '\n\n> ✅ No hace falta reiniciar, los cambios ya están activos.')
     } catch (e) {
-        await reply('❌ *Tengo Un Error al Actualizar:*\n' + e.message)
+        return fail(e?.message || e)
     }
+}
+
+function shortGitError(reason) {
+    const lines = String(reason || 'error desconocido').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+    const useful = lines.filter(l => /^(fatal|error|hint: .*conflict|CONFLICT)/i.test(l))
+    const picked = (useful.length ? useful : lines).slice(0, 3).join('\n')
+    return picked.slice(0, 400)
 }
 
 async function checkUpdates(reply) {
@@ -695,7 +965,8 @@ const MINI_MENU_SECTIONS = [
         ['mb grupos all <texto>', 'Enviar aviso a todos los grupos']
     ]],
     ['𝐒𝐈𝐒𝐓𝐄𝐌𝐀 & 𝐂𝐀𝐑𝐏𝐄𝐓𝐀𝐒', '> *_✐Archivos, reinicio, apagado y actualización._*', [
-        ['mb carpetas [ruta]', 'Explorar carpetas del bot'],
+        ['mb carpeta all', 'Ver todas las carpetas del bot numeradas'],
+        ['mb carpeta <nombre|n°>', 'Abrir carpeta o recibir archivo por número'],
         ['mb reiniciar', 'Reiniciar bot principal'],
         ['mb apagar confirmar', 'Apagar bot principal'],
         ['mb actualizaciones', 'Buscar actualizaciones'],
@@ -1026,6 +1297,9 @@ async function runMiniCommandCore(ctx, parsed) {
     const { sub, args } = parsed
     if (!sub || ['menu', 'help', 'ayuda'].includes(sub)) return reply(miniMenuText(p))
 
+    if (Number.isInteger(parsed.navNumber)) return navSelectNumber(ctx, parsed.navNumber)
+    if (/^\d+$/.test(sub) && !args.length) return navSelectNumber(ctx, Number(sub))
+
     switch (sub) {
         case 'estado': case 'status': case 'salud': {
             const main = global.mainConn
@@ -1289,7 +1563,11 @@ async function runMiniCommandCore(ctx, parsed) {
             }
         }
 
-        case 'carpetas': case 'archivos': case 'ls': case 'explorar':
+        case 'carpetas': case 'carpeta': case 'archivos': case 'archivo': case 'ls': case 'explorar':
+            return navHandle(ctx, args.join(' '))
+
+        case 'ver':
+            if (/^\[?\d+\]?$/.test(String(args[0] || ''))) return navHandle(ctx, args[0])
             return reply(listDirectory(PROJECT_ROOT, args.join(' ')))
 
         case 'conectar': case 'vincular': {
@@ -1341,14 +1619,27 @@ export async function handleOwnerMiniBot({ conn, msg, from, isGroup, customPrefi
         if (conn?.isSocket) return false
         const body = extractBody(msg)
         const prefixes = prefixesFor(conn, customPrefix)
-        const parsed = parseMiniCommand(body, prefixes)
-        if (!parsed) return false
+        let parsed = parseMiniCommand(body, prefixes)
+        if (!parsed) {
+            if (isMiniBotSentMessage(msg?.key?.id)) return false
+            const detNum = await detectOwnerPrivateChat(conn, msg)
+            if (!detNum.ok) return false
+            const replyNum = async (text) => {
+                if (!text) return
+                const sentRes = await conn.sendMessage(from, { text: String(text) }, { quoted: msg })
+                trackMiniBotSentMessage(sentRes)
+                return sentRes
+            }
+            return await handleFolderNumberReply({ conn, msg, from, body, reply: replyNum, prefix: prefixes[0] || '.' })
+        }
         const det = await detectOwnerPrivateChat(conn, msg)
         if (!det.ok) return false
 
         const reply = async (text) => {
             if (!text) return
-            return conn.sendMessage(from, { text: String(text) }, { quoted: msg })
+            const sentRes = await conn.sendMessage(from, { text: String(text) }, { quoted: msg })
+            trackMiniBotSentMessage(sentRes)
+            return sentRes
         }
         try {
             await runMiniCommand({ conn, from, reply, prefix: parsed.prefix, msg }, parsed)
