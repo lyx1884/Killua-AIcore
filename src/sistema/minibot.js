@@ -676,8 +676,8 @@ const MINI_MENU_SECTIONS = [
     ['𝐂𝐎𝐍𝐓𝐑𝐎𝐋 𝐃𝐄𝐋 𝐁𝐎𝐓', '> *_✐Pausa y modo público/privado del bot principal._*', [
         ['mb pausar', 'Pausa el bot (solo owner)'],
         ['mb reanudar', 'Reanuda el bot'],
-        ['mb privado', 'Modo privado (solo owner)'],
-        ['mb publico', 'Modo público'],
+        ['mb modo privado', 'Modo privado (solo owner)'],
+        ['mb modo publico', 'Modo público'],
         ['mb modo', 'Ver modo actual']
     ]],
     ['𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄', '> *_✐Auto-respuesta IA (privados y menciones en grupos) y ausencia automática._*', [
@@ -973,8 +973,14 @@ export async function runMiniCommand(ctx, parsed) {
         }
 
         case 'privado': case 'private': case 'self': {
-            s.onlyOwner = true; saveDb()
-            return reply('🔒 *Modo privado activado.* Solo el owner puede usar el bot.')
+            // Nunca activa el modo solo-owners del bot principal (eso es '.mb modo privado')
+            if (args.length === 1 && ['on', 'off', 'activar', 'desactivar', 'si', 'sí', 'no', '1', '0'].includes(String(args[0]).toLowerCase())) {
+                return reply(applyAwayScopeToggle(s, { scope: 'private', onoff: parseOnOff(args[0]) }, p))
+            }
+            return reply([
+                '🔒 *Modo solo-owners del bot principal:* usa *' + p + 'mb modo privado* (y *' + p + 'mb modo publico* para volver a público).',
+                '💬 *Ausencia en privados:* usa *' + p + 'mb privado on* / *' + p + 'mb privado off* (o *' + p + 'mb ausencia on/off privado*).'
+            ].join('\n'))
         }
         case 'publico': case 'público': case 'public': {
             s.onlyOwner = false; saveDb()
@@ -984,7 +990,7 @@ export async function runMiniCommand(ctx, parsed) {
             const v = (args[0] || '').toLowerCase()
             if (['privado', 'private', 'self'].includes(v)) { s.onlyOwner = true; saveDb(); return reply('🔒 *Modo privado activado.*') }
             if (['publico', 'público', 'public'].includes(v)) { s.onlyOwner = false; saveDb(); return reply('🌐 *Modo público activado.*') }
-            return reply('*⚙️ Modo actual:* ' + modeLabel(s) + '\n\n> ' + p + 'mb privado | ' + p + 'mb publico')
+            return reply('*⚙️ Modo actual:* ' + modeLabel(s) + '\n\n> ' + p + 'mb modo privado | ' + p + 'mb modo publico')
         }
 
         case 'ausente': case 'ausencia': case 'afk': case 'away': {
@@ -1125,6 +1131,9 @@ export async function runMiniCommand(ctx, parsed) {
         }
 
         case 'grupos': case 'groups': {
+            if (args.length === 1 && ['on', 'off', 'activar', 'desactivar'].includes(String(args[0]).toLowerCase())) {
+                return reply(applyAwayScopeToggle(s, { scope: 'groups', onoff: parseOnOff(args[0]) }, p))
+            }
             if (isAllToken(args[0])) {
                 return broadcastNotice(reply, args.slice(1).join(' ').trim(), p)
             }
