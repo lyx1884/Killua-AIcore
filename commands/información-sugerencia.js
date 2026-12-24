@@ -1,7 +1,7 @@
 /*
  # ------------√ ×------------
     # Sugerencias System
-    # Creador: Xrljosedv Solo Para Killua-Wa
+    # Creador: lyx1884 Solo Para Killua-Wa
  # ------------√ ×------------
 */
 
