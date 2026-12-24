@@ -483,6 +483,206 @@ try {
     global.db.data = { users: {}, chats: {}, settings: {}, mods: [] }
 }
 
+global.rvoMessageStore = global.rvoMessageStore || new Map()
+global.rvoHashStore = global.rvoHashStore || new Map()
+global.rvoThumbStore = global.rvoThumbStore || new Map()
+global.rvoRecentList = global.rvoRecentList || []
+global.viewOnceMedia = global.rvoMessageStore
+
+const rvoViewOnceKeys = ['viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension']
+const rvoContainerKeys = ['ephemeralMessage', 'documentWithCaptionMessage', 'deviceSentMessage', 'editedMessage', 'associatedChildMessage']
+
+global.rvoToBuffer = (val) => {
+    if (!val) return undefined
+    if (Buffer.isBuffer(val)) return val
+    if (val instanceof Uint8Array) return Buffer.from(val)
+    if (typeof val === 'string') {
+        try { return Buffer.from(val, 'base64') } catch { return undefined }
+    }
+    if (val?.type === 'Buffer' && Array.isArray(val.data)) return Buffer.from(val.data)
+    if (typeof val === 'object') {
+        const keys = Object.keys(val)
+        if (keys.length > 0 && keys.every(k => /^\d+$/.test(k))) {
+            return Buffer.from(keys.sort((a, b) => Number(a) - Number(b)).map(k => Number(val[k])))
+        }
+    }
+    return undefined
+}
+
+const rvoHashBuffer = (buf) => {
+    const b = global.rvoToBuffer(buf)
+    if (!b || !b.length) return ''
+    return crypto.createHash('sha1').update(b).digest('hex')
+}
+
+const rvoClone = (val, depth = 0) => {
+    if (!val || typeof val !== 'object' || depth > 12) return val
+    if (Buffer.isBuffer(val)) return Buffer.from(val)
+    if (val instanceof Uint8Array) return Buffer.from(val)
+    if (Array.isArray(val)) return val.map(v => rvoClone(v, depth + 1))
+    const out = {}
+    for (const k of Object.keys(val)) {
+        if (k.startsWith('$') || k === '__rvoRaw') continue
+        out[k] = rvoClone(val[k], depth + 1)
+    }
+    return out
+}
+
+global.rvoUnwrap = (rawMessage) => {
+    const base = rawMessage?.__rvoRaw || rawMessage
+    let cur = base
+    let isViewOnce = false
+    for (let depth = 0; cur && typeof cur === 'object' && depth < 10; depth++) {
+        const voKey = Object.keys(cur).find(k => rvoViewOnceKeys.includes(k))
+        if (voKey && cur[voKey]?.message) {
+            isViewOnce = true
+            cur = cur[voKey].message
+            continue
+        }
+        const wrapKey = Object.keys(cur).find(k => rvoContainerKeys.includes(k))
+        if (wrapKey && cur[wrapKey]?.message) {
+            cur = cur[wrapKey].message
+            continue
+        }
+        break
+    }
+    if (!cur || typeof cur !== 'object') return { content: null, type: null, body: null, isViewOnce, hasKeys: false }
+    if (typeof cur.conversation === 'string') return { content: cur, type: 'conversation', body: cur.conversation, isViewOnce, hasKeys: true }
+    const type = Object.keys(cur).find(k => k.endsWith('Message') && k !== 'senderKeyDistributionMessage' && k !== 'messageContextInfo') || null
+    const body = type ? cur[type] : null
+    if (body && typeof body === 'object' && body.viewOnce === true) isViewOnce = true
+    const hasKeys = Boolean(body && typeof body === 'object' && global.rvoToBuffer(body.mediaKey)?.length && (body.directPath || body.url))
+    return { content: cur, type, body, isViewOnce, hasKeys }
+}
+
+global.rvoSaveRawMessage = (id, key, message, timestamp = 0) => {
+    if (!message || typeof message !== 'object') return
+    const sourceMsg = message.__rvoRaw || message
+    const probe = global.rvoUnwrap(sourceMsg)
+    if (!probe.isViewOnce && !probe.hasKeys) return
+    const cloned = rvoClone(sourceMsg)
+    const parsed = global.rvoUnwrap(cloned)
+    const existing = id ? global.rvoMessageStore.get(id) : null
+    if (existing) {
+        const existingParsed = global.rvoUnwrap(existing.message)
+        if (existingParsed.hasKeys && !parsed.hasKeys) return
+    }
+    const record = {
+        id: id || key?.id || null,
+        key: key ? rvoClone(key) : id ? { id } : null,
+        message: cloned,
+        parsedType: parsed.type,
+        isViewOnce: parsed.isViewOnce,
+        hasKeys: parsed.hasKeys,
+        messageTimestamp: Number(timestamp || Math.floor(Date.now() / 1000))
+    }
+    if (id) {
+        global.rvoMessageStore.set(id, record)
+        if (global.rvoMessageStore.size > 3000) global.rvoMessageStore.delete(global.rvoMessageStore.keys().next().value)
+    }
+    if (parsed.hasKeys) {
+        const shaBuf = global.rvoToBuffer(parsed.body?.fileSha256)
+        if (shaBuf?.length) {
+            global.rvoHashStore.set(shaBuf.toString('hex'), record)
+            if (global.rvoHashStore.size > 3000) global.rvoHashStore.delete(global.rvoHashStore.keys().next().value)
+        }
+        const thumbHash = rvoHashBuffer(parsed.body?.jpegThumbnail)
+        if (thumbHash) {
+            global.rvoThumbStore.set(thumbHash, record)
+            if (global.rvoThumbStore.size > 3000) global.rvoThumbStore.delete(global.rvoThumbStore.keys().next().value)
+        }
+        global.rvoRecentList.push(record)
+        if (global.rvoRecentList.length > 400) global.rvoRecentList.shift()
+    }
+}
+
+global.rvoThumbHash = rvoHashBuffer
+
+const rvoInstallGlobalPatches = () => {
+    try {
+        const CP = proto?.ClientPayload
+        if (CP && !CP.__rvoV5Patched && typeof CP.encode === 'function') {
+            const origEncode = CP.encode
+            CP.encode = function (message, writer) {
+                try {
+                    if (message?.userAgent && !message.devicePairingData) {
+                        const androidPlatform = proto?.ClientPayload?.UserAgent?.Platform?.ANDROID ?? 0
+                        message.userAgent.platform = androidPlatform
+                        message.userAgent.osVersion = message.userAgent.osVersion || '13'
+                        if ('webInfo' in message) delete message.webInfo
+                    }
+                } catch {}
+                return origEncode.call(this, message, writer)
+            }
+            CP.__rvoV5Patched = true
+        }
+    } catch {}
+    try {
+        const M = proto?.Message
+        if (M && !M.__rvoV5DecodePatched && typeof M.decode === 'function') {
+            const origDecode = M.decode
+            M.decode = function (...args) {
+                const decoded = origDecode.apply(this, args)
+                try {
+                    if (decoded && typeof decoded === 'object') {
+                        const parsed = global.rvoUnwrap(decoded)
+                        if (parsed.type && (parsed.isViewOnce || parsed.hasKeys)) {
+                            const snap = rvoClone(decoded)
+                            try {
+                                Object.defineProperty(decoded, '__rvoRaw', { value: snap, enumerable: false, configurable: true })
+                            } catch {}
+                            if (parsed.hasKeys) global.rvoSaveRawMessage(null, null, snap)
+                        }
+                    }
+                } catch {}
+                return decoded
+            }
+            M.__rvoV5DecodePatched = true
+        }
+    } catch {}
+}
+
+const rvoBoundSockets = new WeakSet()
+global.attachViewOnceCapture = (sock) => {
+    rvoInstallGlobalPatches()
+    try {
+        if (!sock || typeof sock !== 'object' || !sock.ev) return
+        if (!rvoBoundSockets.has(sock)) {
+            rvoBoundSockets.add(sock)
+            const upsertHandler = (payload) => {
+                const messages = payload?.messages
+                if (!Array.isArray(messages)) return
+                for (const m of messages) {
+                    if (m?.message) global.rvoSaveRawMessage(m.key?.id, m.key, m.message, m.messageTimestamp)
+                }
+            }
+            const updateHandler = (updates) => {
+                if (!Array.isArray(updates)) return
+                for (const item of updates) {
+                    const id = item?.key?.id
+                    const updatedMsg = item?.update?.message
+                    if (id && updatedMsg && typeof updatedMsg === 'object') global.rvoSaveRawMessage(id, item.key, updatedMsg)
+                }
+            }
+            if (typeof sock.ev.prependListener === 'function') {
+                sock.ev.prependListener('messages.upsert', upsertHandler)
+                sock.ev.prependListener('messages.update', updateHandler)
+            } else {
+                sock.ev.on('messages.upsert', upsertHandler)
+                sock.ev.on('messages.update', updateHandler)
+            }
+        }
+        if (sock === global.mainConn && sock.authState?.creds?.registered && !global.rvoReconnectedV5) {
+            global.rvoReconnectedV5 = true
+            setTimeout(() => {
+                try { sock.ws?.close() } catch {}
+            }, 600)
+        }
+    } catch {}
+}
+
+rvoInstallGlobalPatches()
+
 global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     const conn = connCustom || global.mainConn
     if (!conn || !msg || !msg.key) return
@@ -491,34 +691,7 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     if (!from) return
     const isGroup = from.endsWith('@g.us')
 
-    try {
-        if (msg.message && msg.key.id) {
-            const voWrappers = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage']
-            const voTipos = ['imageMessage', 'videoMessage', 'audioMessage']
-            let voCur = msg.message
-            let voDentro = false
-            let voTipo = null
-            for (let i = 0; i < 8 && voCur && typeof voCur === 'object'; i++) {
-                voTipo = voTipos.find(t => voCur[t])
-                if (voTipo) break
-                const w = voWrappers.find(k => voCur[k]?.message)
-                if (!w) break
-                if (w.startsWith('viewOnceMessage')) voDentro = true
-                voCur = voCur[w].message
-            }
-            const voMedia = voTipo ? voCur[voTipo] : null
-            if (voMedia && (voDentro || voMedia.viewOnce === true) && voMedia.mediaKey?.length && (voMedia.directPath || voMedia.url)) {
-                if (!global.viewOnceMedia) global.viewOnceMedia = new Map()
-                global.viewOnceMedia.set(msg.key.id, { tipo: voTipo, media: voMedia, at: Date.now() })
-                if (global.viewOnceMedia.size > 500) {
-                    const limite = Date.now() - 24 * 60 * 60 * 1000
-                    for (const [k, v] of global.viewOnceMedia) {
-                        if (v.at < limite || global.viewOnceMedia.size > 500) global.viewOnceMedia.delete(k)
-                    }
-                }
-            }
-        }
-    } catch {}
+    try { if (msg.message) global.rvoSaveRawMessage?.(msg.key.id, msg.key, msg.message, msg.messageTimestamp) } catch {}
 
     if (isGroup && global.db?.data?.chats?.[from]?.primaryBot) {
         const iAmPrimary = await isPrimaryBotForGroup(conn, from)
@@ -1022,6 +1195,8 @@ async function startBot() {
     conn.ev.on('group-participants.update', async (update) => {
         await handleGroupParticipants(conn, update)
     })
+
+    global.attachViewOnceCapture(conn)
 
     conn.ev.on('messages.upsert', async (m) => {
         if (!m.messages?.[0] || m.type !== 'notify' || m.messages[0].key.remoteJid === 'status@broadcast') return
