@@ -672,12 +672,6 @@ global.attachViewOnceCapture = (sock) => {
                 sock.ev.on('messages.update', updateHandler)
             }
         }
-        if (sock === global.mainConn && sock.authState?.creds?.registered && !global.rvoReconnectedV5) {
-            global.rvoReconnectedV5 = true
-            setTimeout(() => {
-                try { sock.ws?.close() } catch {}
-            }, 600)
-        }
     } catch {}
 }
 
@@ -1225,10 +1219,10 @@ async function startBot() {
             if (existsSync(restartFile)) {
                 try {
                     const restartData = JSON.parse(readFileSync(restartFile, 'utf8'))
-                    rmSync(restartFile, { force: true })
                     if (restartData?.from) {
                         await conn.sendMessage(restartData.from, { text: '✅ *Sistema Reiniciado Killua Esta En* \`Linea\`' })
                     }
+                    rmSync(restartFile, { force: true })
                 } catch {}
             }
             setTimeout(() => reconectarSockets(conn, global.processMessage), 5000)
