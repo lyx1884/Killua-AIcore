@@ -5,7 +5,7 @@
 //  - Carpeta de auth propia: sessions/minibot-owner
 //  - NUNCA se registra en global.conns (no es un subbot público)
 //  - NUNCA ejecuta comandos normales de Killua-AIcore
-//  - Solo atiende: comandos .mb en el chat contigo mismo (fromMe)
+//  - Solo atiende: comandos .mb escritos por el owner (fromMe) en cualquier chat, grupos incluidos
 //    y la auto-respuesta de ausencia a privados de otras personas.
 // ============================================================
 import fs from 'fs'
@@ -484,12 +484,12 @@ export async function handlePersonalMessage(sock, msg) {
     const key = msg?.key || {}
     const from = key.remoteJid
     if (!from || typeof from !== 'string' || !msg?.message) return 'ignored'
-    if (from.endsWith('@g.us')) return 'ignored' // grupos ignorados por completo
     if (from === 'status@broadcast' || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return 'ignored'
+    const isGroup = from.endsWith('@g.us')
 
     if (key.fromMe) {
-        // Solo el chat contigo mismo
-        if (!(await isSelfChat(sock, key))) return 'ignored'
+        // Mensajes escritos por el propio owner desde su WhatsApp personal:
+        // valen en el chat contigo mismo, en cualquier privado y en cualquier grupo.
         const body = extractBody(msg)
         const parsed = parseMiniCommand(body, mainPrefixes())
         if (!parsed) return 'ignored'
@@ -506,7 +506,10 @@ export async function handlePersonalMessage(sock, msg) {
         return 'command'
     }
 
-    // Mensaje de otra persona en privado -> ausencia
+    // Mensajes de otras personas: nunca ejecutan el mini-bot.
+    if (isGroup) return 'ignored' // ausencia nunca responde en grupos
+
+    // Privado de otra persona -> ausencia
     const replied = await handlePersonalAwayAutoReply({ conn: sock, msg, from })
     return replied ? 'away' : 'ignored'
 }
