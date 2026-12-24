@@ -140,6 +140,89 @@ async function isSelfBot(conn, targetJid) {
     return false
 }
 
+function extractJidBase(jid) {
+    if (!jid || typeof jid !== 'string') return ''
+    const norm = decodeJid(jid)
+    return String(norm || jid).split('@')[0].split(':')[0]
+}
+
+function getBotPrefixList(c) {
+    return c?.isSocket
+        ? [c.prefix || '!']
+        : (Array.isArray(global.prefix) ? global.prefix : [global.prefix || '!'])
+}
+
+function extractMessageBody(msg) {
+    if (!msg?.message) return ''
+    const type = Object.keys(msg.message).find(v => v !== 'messageContextInfo' && v !== 'senderKeyDistributionMessage')
+    if (!type) return ''
+    let body = ''
+    try {
+        body = (type === 'conversation') ? msg.message.conversation :
+               (type === 'extendedTextMessage') ? msg.message.extendedTextMessage?.text :
+               (type === 'imageMessage' || type === 'videoMessage' || type === 'documentMessage') ? msg.message[type]?.caption :
+               (type === 'buttonsResponseMessage') ? msg.message.buttonsResponseMessage?.selectedButtonId :
+               (type === 'listResponseMessage') ? msg.message.listResponseMessage?.singleSelectReply?.selectedRowId :
+               (type === 'templateButtonReplyMessage') ? msg.message.templateButtonReplyMessage?.selectedId :
+               (type === 'interactiveResponseMessage') ? JSON.parse(msg.message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson || '{}').id :
+               (msg.message[type]?.text || msg.message[type]?.caption || '')
+    } catch {
+        body = ''
+    }
+    return typeof body === 'string' ? body.trim() : ''
+}
+
+function getCommandFromBody(body, prefixes) {
+    if (!body || !Array.isArray(prefixes)) return ''
+    const matched = prefixes.find(p => p && body.startsWith(p))
+    if (!matched) return ''
+    return body.slice(matched.length).trim().split(/ +/)[0].toLowerCase()
+}
+
+async function isBotMatchingPrimary(conn, rawPrimary, groupId) {
+    if (!conn?.user || !rawPrimary) return false
+    const primaryJid = decodeJid(String(rawPrimary).trim())
+    const primaryBase = extractJidBase(primaryJid)
+    if (!primaryJid || !primaryBase) return false
+
+    const botIds = await getBotIdentifiers(conn)
+    if (botIds.has(primaryJid)) return true
+
+    if (primaryJid.endsWith('@lid')) {
+        const resolvedPn = await resolveLidToPnJid(conn, groupId, primaryJid)
+        if (resolvedPn && botIds.has(decodeJid(resolvedPn))) return true
+    }
+
+    for (const bid of botIds) {
+        const bBase = extractJidBase(bid)
+        if (bBase && bBase === primaryBase) return true
+    }
+    return false
+}
+
+async function isPrimaryBotForGroup(conn, groupId) {
+    if (!groupId || !groupId.endsWith('@g.us')) return true
+    const rawPrimary = global.db?.data?.chats?.[groupId]?.primaryBot
+    if (!rawPrimary) return true
+    return isBotMatchingPrimary(conn, rawPrimary, groupId)
+}
+
+async function findConnectedPrimaryBot(groupId) {
+    const rawPrimary = global.db?.data?.chats?.[groupId]?.primaryBot
+    if (!rawPrimary) return null
+    const allConns = [global.mainConn, ...(global.conns || [])].filter(c => c?.user && (c === global.mainConn || c.isConnected !== false))
+    for (const c of allConns) {
+        if (await isBotMatchingPrimary(c, rawPrimary, groupId)) return c
+    }
+    return null
+}
+
+global.getBotIdentifiers = getBotIdentifiers
+global.getBotPrefixList = getBotPrefixList
+global.isBotMatchingPrimary = isBotMatchingPrimary
+global.isPrimaryBotForGroup = isPrimaryBotForGroup
+global.findConnectedPrimaryBot = findConnectedPrimaryBot
+
 function participantMatchesSet(p, idSet) {
     if (!p) return false
     const candidates = [decodeJid(p.id), decodeJid(p.lid), decodeJid(p.phoneNumber)].filter(Boolean)
@@ -395,6 +478,37 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     const from = msg.key.remoteJid
     if (!from) return
     const isGroup = from.endsWith('@g.us')
+
+    // ===== SETPRIMARY FILTER (bloquea subbots en mensajes, comandos, mute, anticall y antilink) =====
+    if (isGroup && global.db?.data?.chats?.[from]?.primaryBot) {
+        const iAmPrimary = await isPrimaryBotForGroup(conn, from)
+        if (!iAmPrimary) {
+            const earlyBody = extractMessageBody(msg)
+            const earlyPrefixes = customPrefix ? [customPrefix] : getBotPrefixList(conn)
+            const cmdCheck = getCommandFromBody(earlyBody, earlyPrefixes)
+
+            if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary') {
+                return
+            }
+
+            const connectedPrimary = await findConnectedPrimaryBot(from)
+            if (connectedPrimary) {
+                // Si el bot primario está conectado, los subbots siempre permanecen en silencio.
+                // El bot oficial solo interviene si el primario es un subbot cuyo prefijo no coincide con este comando.
+                if (conn !== global.mainConn) return
+                const primaryCmd = getCommandFromBody(earlyBody, getBotPrefixList(connectedPrimary))
+                if (primaryCmd === 'setprimary' || primaryCmd === 'delprimary') return
+            } else {
+                // Si el bot primario está desconectado, permitir recuperación desde el bot oficial
+                // (o el primer subbot conectado si el oficial no está disponible) para no bloquear el grupo.
+                const fallbackConn = global.mainConn?.user
+                    ? global.mainConn
+                    : (global.conns || []).find(c => c?.user && c.isConnected !== false)
+                if (fallbackConn && conn !== fallbackConn) return
+            }
+        }
+    }
+    // ===== /SETPRIMARY FILTER =====
     const rawSender = isGroup ? (msg.key.participant || from) : from
     const altSender = isGroup ? msg.key.participantAlt : msg.key.remoteJidAlt
     const sender = decodeJid(rawSender)
@@ -554,40 +668,6 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         body = typeof body === 'string' ? body.trim() : ''
 
         printLog(msg, conn)
-
-        // ===== SETPRIMARY FILTER (con logs debug) =====
-        if (isGroup && global.db.data.chats[from]?.primaryBot) {
-            const primary = decodeJid(global.db.data.chats[from].primaryBot)
-            const myId = decodeJid(conn.user?.id || '')
-            const myLid = decodeJid(conn.user?.lid || '')
-            const iAmPrimary = (myId === primary || myLid === primary)
-
-            console.log('[filter-primary]', {
-                from_tail: from.slice(-15),
-                primary,
-                primary_raw: global.db.data.chats[from].primaryBot,
-                myId,
-                myLid,
-                iAmPrimary,
-                bodyPreview: body.slice(0, 50)
-            })
-
-            if (!iAmPrimary) {
-                const matchedPrefix = prefixList.find(p => body.startsWith(p)) || ''
-                const cmdCheck = matchedPrefix
-                    ? body.slice(matchedPrefix.length).trim().split(/ +/)[0].toLowerCase()
-                    : ''
-                console.log('[filter-primary] no soy primario, cmdCheck:', cmdCheck)
-                if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary') {
-                    console.log('[filter-primary] bloqueando comando')
-                    return
-                }
-                console.log('[filter-primary] dejando pasar setprimary/delprimary')
-            } else {
-                console.log('[filter-primary] soy primario, paso libre')
-            }
-        }
-        // ===== /SETPRIMARY FILTER =====
 
         if (isGroup && global.db.data.chats[from]?.antilink && !isOwner) {
             const enlaces = detectarEnlaces(body)
