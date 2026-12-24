@@ -19,7 +19,46 @@ const __filename = fileURLToPath(import.meta.url)
 export const PROJECT_ROOT = path.resolve(path.dirname(__filename), '..', '..')
 
 export const DEFAULT_AWAY_MESSAGE = 'Hola, en este momento no me encuentro disponible. Te responderé en cuanto pueda.'
-export const AWAY_COOLDOWN_MS = 12 * 60 * 1000 // 12 minutos por usuario
+export const DEFAULT_AWAY_PROMPT = 'Eres el asistente personal de Leo en WhatsApp. Leo no está disponible en este momento. Responde por él de forma natural, amable, breve y en español (máximo 2-3 frases). Ayuda con lo que puedas si es algo sencillo o toma nota del recado para avisarle cuando regrese. No inventes datos privados ni compromisos por él.'
+export const DEFAULT_XAI_MODEL = 'grok-4.7'
+export const DEFAULT_AWAY_NOTIFY_GROUP = '120363432963516674@g.us'
+export const DEFAULT_AUTO_AWAY_MINUTES = 3
+export const AWAY_COOLDOWN_MS = 12 * 60 * 1000 // 12 minutos (modo mensaje fijo)
+export const AWAY_AI_COOLDOWN_MS = 6 * 1000 // 6 segundos (modo IA)
+
+let envLoaded = false
+export function loadEnvFile(force = false) {
+    if (envLoaded && !force) return
+    envLoaded = true
+    try {
+        const envPath = path.join(PROJECT_ROOT, '.env')
+        if (!fs.existsSync(envPath)) return
+        const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/)
+        for (const raw of lines) {
+            const line = raw.trim()
+            if (!line || line.startsWith('#')) continue
+            const eq = line.indexOf('=')
+            if (eq <= 0) continue
+            const k = line.slice(0, eq).trim()
+            let v = line.slice(eq + 1).trim()
+            if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+                v = v.slice(1, -1)
+            }
+            if (k && !process.env[k]) process.env[k] = v
+        }
+    } catch {}
+}
+loadEnvFile()
+
+export function getXaiApiKey() {
+    loadEnvFile()
+    return String(process.env.XAI_API_KEY || '').trim()
+}
+
+export function activeAiProvider(s = getMiniState()) {
+    if (!s.away.aiEnabled) return 'Fijo'
+    return getXaiApiKey() ? 'Grok' : 'Gemini'
+}
 
 const MENU_COMMANDS = new Set(['minibot', 'mb', 'panel'])
 
@@ -130,7 +169,54 @@ export function getMiniState() {
     if (!s.away || typeof s.away !== 'object') s.away = {}
     if (typeof s.away.enabled !== 'boolean') s.away.enabled = false
     if (typeof s.away.message !== 'string' || !s.away.message.trim()) s.away.message = DEFAULT_AWAY_MESSAGE
+    if (typeof s.away.aiEnabled !== 'boolean') s.away.aiEnabled = true
+    if (typeof s.away.aiPrompt !== 'string' || !s.away.aiPrompt.trim()) s.away.aiPrompt = DEFAULT_AWAY_PROMPT
+    if (typeof s.away.aiModel !== 'string' || !s.away.aiModel.trim()) s.away.aiModel = DEFAULT_XAI_MODEL
+    if (typeof s.away.autoEnabled !== 'boolean') s.away.autoEnabled = true
+    if (!Number.isFinite(s.away.autoMinutes) || s.away.autoMinutes <= 0) s.away.autoMinutes = DEFAULT_AUTO_AWAY_MINUTES
+    if (typeof s.away.notifyGroup !== 'string') s.away.notifyGroup = DEFAULT_AWAY_NOTIFY_GROUP
     return s
+}
+
+// Estado en memoria del modo ausente automático (inactividad)
+let runtimeAutoAwayActive = false
+let runtimeAutoAwaySince = null
+
+export function isAutoAwayActive() {
+    return runtimeAutoAwayActive
+}
+
+export function setAutoAwayActive(val) {
+    const next = Boolean(val)
+    const changed = runtimeAutoAwayActive !== next
+    runtimeAutoAwayActive = next
+    runtimeAutoAwaySince = next ? Date.now() : null
+    return changed
+}
+
+export function isAwayActive(s = getMiniState()) {
+    return Boolean(s.away.enabled || runtimeAutoAwayActive)
+}
+
+// IDs de mensajes enviados por el propio mini-bot (para no confundirlos con actividad del owner)
+const sentBotMsgIds = new Set()
+
+export function trackMiniBotSentMessage(res) {
+    const id = typeof res === 'string' ? res : res?.key?.id
+    if (!id) return
+    sentBotMsgIds.add(id)
+    if (sentBotMsgIds.size > 2000) {
+        const first = sentBotMsgIds.values().next().value
+        if (first) sentBotMsgIds.delete(first)
+    }
+}
+
+export function isMiniBotSentMessage(id) {
+    return Boolean(id && sentBotMsgIds.has(id))
+}
+
+export function clearTrackedMiniBotMessages() {
+    sentBotMsgIds.clear()
 }
 
 function saveDb() {
@@ -191,6 +277,20 @@ export function extractBody(msg) {
         inner.documentMessage?.caption ||
         ''
     return typeof body === 'string' ? body.trim() : ''
+}
+
+export function extractContextInfo(msg) {
+    let inner = msg?.message
+    if (!inner || typeof inner !== 'object') return null
+    for (const wrap of ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'documentWithCaptionMessage']) {
+        if (inner[wrap]?.message) inner = inner[wrap].message
+    }
+    for (const v of Object.values(inner)) {
+        if (v && typeof v === 'object' && v.contextInfo && typeof v.contextInfo === 'object') {
+            return v.contextInfo
+        }
+    }
+    return null
 }
 
 export function parseMiniCommand(body, prefixes) {
@@ -424,7 +524,18 @@ const runtime = {
     shutdown: () => process.exit(0),
     restartDelay: 1500,
     shutdownDelay: 1500,
-    broadcastDelay: 350
+    broadcastDelay: 350,
+    fetch: (...args) => fetch(...args),
+    aiTimeoutMs: 25000,
+    aiCooldownMs: AWAY_AI_COOLDOWN_MS,
+    awayCooldownMs: AWAY_COOLDOWN_MS
+}
+
+async function clearAutoAwayTimerQuietly() {
+    try {
+        const mod = await import('./minibot-session.js')
+        mod.clearAutoAwayTimer?.()
+    } catch {}
 }
 export function setMiniBotRuntime(opts = {}) {
     Object.assign(runtime, opts)
@@ -566,10 +677,15 @@ const MINI_MENU_SECTIONS = [
         ['mb publico', 'Modo público'],
         ['mb modo', 'Ver modo actual']
     ]],
-    ['𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄', '> *_✐Auto-respuesta a privados en tu WhatsApp personal._*', [
-        ['mb ausente on/off', 'Activar o desactivar la auto-respuesta'],
-        ['mb ausente msg <texto>', 'Cambiar el mensaje de ausencia'],
-        ['mb ausente', 'Ver estado y mensaje']
+    ['𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄', '> *_✐Auto-respuesta IA (privados y menciones en grupos) y ausencia automática._*', [
+        ['mb ausente on/off', 'Activar o desactivar modo ausente manual'],
+        ['mb ausente auto on/off|<min>', 'Ausencia automática tras minutos inactivo'],
+        ['mb ausente ia on/off', 'Activar o desactivar respuestas con IA'],
+        ['mb ausente prompt <texto>', 'Personalidad de la IA ausente'],
+        ['mb ausente modelo <modelo>', 'Cambiar modelo de xAI (ej. grok-4.7)'],
+        ['mb ausente grupo <jid|off>', 'Grupo para avisar ausencia automática'],
+        ['mb ausente msg <texto>', 'Mensaje fijo de respaldo'],
+        ['mb ausente', 'Ver estado completo de ausencia']
     ]],
     ['𝐒𝐔𝐁𝐁𝐎𝐓𝐒 & 𝐆𝐑𝐔𝐏𝐎𝐒', '> *_✐Control remoto de subbots y grupos._*', [
         ['mb subbots', 'Lista de subbots'],
@@ -596,6 +712,47 @@ const MINI_MENU_SECTIONS = [
     ]]
 ]
 
+export function awaySummaryLabel(s = getMiniState()) {
+    const ai = activeAiProvider(s)
+    if (s.away.enabled && runtimeAutoAwayActive) return '🟢 Activo (Manual+Auto · ' + ai + ')'
+    if (s.away.enabled) return '🟢 Activo (Manual · ' + ai + ')'
+    if (runtimeAutoAwayActive) return '🟢 Activo (Auto · ' + ai + ')'
+    return s.away.autoEnabled
+        ? '🔴 Inactivo (Auto ' + s.away.autoMinutes + 'm · ' + ai + ')'
+        : '🔴 Desactivado (' + ai + ')'
+}
+
+export function awayStatusText(s = getMiniState(), p = '.') {
+    const active = isAwayActive(s)
+    const model = process.env.XAI_MODEL || s.away.aiModel || DEFAULT_XAI_MODEL
+    const hasKey = !!getXaiApiKey()
+    const aiLabel = !s.away.aiEnabled
+        ? '🔴 Desactivada (mensaje fijo)'
+        : (hasKey ? '🟢 Activada (Grok · respaldo Gemini)' : '🟢 Activada (Gemini · configura XAI_API_KEY para Grok)')
+    const motivo = s.away.enabled && runtimeAutoAwayActive
+        ? 'Manual + Automático'
+        : s.away.enabled
+            ? 'Manual'
+            : runtimeAutoAwayActive
+                ? 'Automático (inactivo)'
+                : 'Ninguno'
+    return [
+        '˚.⋆ֹ　 ꒰  `𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄` ꒱',
+        '',
+        '*🌙 Estado actual:* ' + (active ? '🟢 Activo ahora (' + motivo + ')' : '🔴 Inactivo'),
+        '*🖐️ Manual:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado'),
+        '*⏱️ Automático:* ' + (s.away.autoEnabled ? '🟢 Activado (' + s.away.autoMinutes + ' min)' : '🔴 Desactivado'),
+        '*🤖 IA:* ' + aiLabel,
+        '*🧠 Modelo xAI:* `' + model + '`',
+        '*📣 Grupo aviso auto:* ' + (s.away.notifyGroup ? '`' + s.away.notifyGroup + '`' : 'Desactivado'),
+        '*💬 Mensaje fijo:* ' + s.away.message,
+        '',
+        '> ' + p + 'mb ausente on/off · ' + p + 'mb ausente auto on/off|<min>',
+        '> ' + p + 'mb ausente ia on/off · ' + p + 'mb ausente prompt <texto>',
+        '> ' + p + 'mb ausente modelo <modelo> · ' + p + 'mb ausente grupo <jid|off>'
+    ].join('\n')
+}
+
 export function miniMenuText(p) {
     const s = getMiniState()
     const dev = global.dev || 'Dev'
@@ -610,7 +767,7 @@ export function miniMenuText(p) {
         '┃ *Prefijo* » `' + p + '`',
         '┃ *Creador* » `' + dev + '`',
         '┃ *Modo* » `' + modeLabel(s).replace(/[^\p{L} ()]/gu, '').trim() + '`',
-        '┃ *Ausente* » `' + (s.away.enabled ? 'Activado' : 'Desactivado') + '`',
+        '┃ *Ausente* » `' + awaySummaryLabel(s).replace(/[🟢🔴]/g, '').trim() + '`',
         '┃ *Upt* » `' + uptime + '`',
         '┃ *Hora* » `' + hora + '`',
         '*┗━━━━❏*'
@@ -721,7 +878,7 @@ export async function runMiniCommand(ctx, parsed) {
                 '*🧩 Subbots activos:* ' + activeSubbots().length,
                 '*👥 Grupos registrados:* ' + groupEntries().length,
                 '*⚙️ Modo:* ' + modeLabel(s),
-                '*🌙 Ausente:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado')
+                '*🌙 Ausente:* ' + awaySummaryLabel(s)
             ].join('\n'))
         }
 
@@ -742,7 +899,7 @@ export async function runMiniCommand(ctx, parsed) {
                 '*🤖 Subbots:* ' + activeSubbots().length + ' activos / ' + (global.conns || []).length + ' en memoria',
                 '*📦 Comandos cargados:* ' + mainBotCommands().length,
                 '*⚙️ Modo:* ' + modeLabel(s),
-                '*🌙 Ausente:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado'),
+                '*🌙 Ausente:* ' + awaySummaryLabel(s),
                 '*⏱️ Uptime:* ' + fmtDuration(process.uptime() * 1000),
                 '*💾 RAM:* ' + fmtBytes(process.memoryUsage().rss)
             ].join('\n'))
@@ -785,7 +942,7 @@ export async function runMiniCommand(ctx, parsed) {
         case 'ausente': case 'afk': case 'away': {
             const v = (args[0] || '').toLowerCase()
             if (!v) {
-                return reply('*🌙 Modo ausente:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado') + '\n*💬 Mensaje:*\n' + s.away.message + '\n\n> ' + p + 'mb ausente on/off\n> ' + p + 'mb ausente msg <texto>')
+                return reply(awayStatusText(s, p))
             }
             if (['msg', 'mensaje', 'texto'].includes(v)) {
                 const t = args.slice(1).join(' ').trim()
@@ -797,11 +954,90 @@ export async function runMiniCommand(ctx, parsed) {
                 s.away.message = t; saveDb()
                 return reply('💬 *Mensaje de ausencia actualizado:*\n\n' + t)
             }
+            if (['ia', 'ai'].includes(v)) {
+                const onoff = parseOnOff(args[1])
+                if (onoff === null) return reply('> Usa *' + p + 'mb ausente ia on* o *' + p + 'mb ausente ia off*')
+                s.away.aiEnabled = onoff; saveDb()
+                const prov = getXaiApiKey() ? 'Grok (respaldo Gemini)' : 'Gemini (configura XAI_API_KEY para Grok)'
+                return reply(onoff
+                    ? '🤖 *IA de ausencia activada.* Proveedor: *' + prov + '*.'
+                    : '💬 *IA de ausencia desactivada.* Se usará el mensaje fijo.')
+            }
+            if (['prompt', 'personalidad', 'instrucciones'].includes(v)) {
+                const t = args.slice(1).join(' ').trim()
+                if (!t) {
+                    s.away.aiPrompt = DEFAULT_AWAY_PROMPT; saveDb()
+                    return reply('🧠 *Prompt de IA restablecido al predeterminado:*\n\n' + s.away.aiPrompt)
+                }
+                if (t.length > 2000) return reply('> `El prompt es demasiado largo (máx. 2000 caracteres).`')
+                s.away.aiPrompt = t; saveDb()
+                return reply('🧠 *Prompt de IA actualizado:*\n\n' + t)
+            }
+            if (['modelo', 'model'].includes(v)) {
+                const m = args.slice(1).join(' ').trim()
+                if (!m) {
+                    s.away.aiModel = DEFAULT_XAI_MODEL; saveDb()
+                    return reply('🧠 Modelo xAI restablecido a `' + s.away.aiModel + '`.')
+                }
+                if (m.length > 80) return reply('> `Nombre de modelo demasiado largo.`')
+                s.away.aiModel = m; saveDb()
+                return reply('🧠 *Modelo xAI actualizado:* `' + m + '`')
+            }
+            if (['auto', 'automatico', 'automático'].includes(v)) {
+                const a1 = (args[1] || '').toLowerCase()
+                if (!a1) {
+                    return reply('*⏱️ Ausencia automática:* ' + (s.away.autoEnabled ? '🟢 Activada (' + s.away.autoMinutes + ' min)' : '🔴 Desactivada') + '\n> Usa *' + p + 'mb ausente auto on/off* o *' + p + 'mb ausente auto <minutos>*')
+                }
+                const onoff = parseOnOff(a1)
+                if (onoff !== null) {
+                    s.away.autoEnabled = onoff; saveDb()
+                    if (!onoff) {
+                        setAutoAwayActive(false)
+                        await clearAutoAwayTimerQuietly()
+                    }
+                    return reply(onoff
+                        ? '⏱️ *Ausencia automática activada* (' + s.away.autoMinutes + ' min sin actividad en WhatsApp).'
+                        : '⏱️ *Ausencia automática desactivada.*')
+                }
+                const mins = Number(a1)
+                if (!Number.isFinite(mins) || mins < 1 || mins > 1440) {
+                    return reply('> `Minutos inválidos.` Usa un número entre 1 y 1440, o *on* / *off*.')
+                }
+                s.away.autoMinutes = Math.round(mins)
+                s.away.autoEnabled = true
+                saveDb()
+                return reply('⏱️ *Ausencia automática actualizada:* ' + s.away.autoMinutes + ' minuto(s) sin actividad.')
+            }
+            if (['grupo', 'group', 'aviso'].includes(v)) {
+                const target = String(args[1] || '').trim()
+                if (!target) {
+                    return reply('*📣 Grupo de aviso automático:* ' + (s.away.notifyGroup ? '`' + s.away.notifyGroup + '`' : 'Desactivado') + '\n> Usa *' + p + 'mb ausente grupo <jid@g.us>* o *' + p + 'mb ausente grupo off*')
+                }
+                const low = target.toLowerCase()
+                if (['off', 'ninguno', 'none', 'desactivar', '0'].includes(low)) {
+                    s.away.notifyGroup = ''; saveDb()
+                    return reply('🔕 *Aviso automático en grupo desactivado.*')
+                }
+                if (['default', 'reset', 'predeterminado'].includes(low)) {
+                    s.away.notifyGroup = DEFAULT_AWAY_NOTIFY_GROUP; saveDb()
+                    return reply('📣 *Grupo de aviso restablecido:* `' + s.away.notifyGroup + '`')
+                }
+                if (!/^[0-9-]+@g\.us$/i.test(target)) {
+                    return reply('> `JID de grupo inválido.` Usa formato `120363...@g.us` o *off*.')
+                }
+                s.away.notifyGroup = target; saveDb()
+                return reply('📣 *Grupo de aviso automático actualizado:* `' + target + '`')
+            }
             const onoff = parseOnOff(v)
-            if (onoff === null) return reply('> Usa *' + p + 'mb ausente on*, *' + p + 'mb ausente off* o *' + p + 'mb ausente msg <texto>*')
-            s.away.enabled = onoff; saveDb()
+            if (onoff === null) return reply('> Usa *' + p + 'mb ausente on/off*, *auto*, *ia*, *prompt*, *modelo*, *grupo* o *msg*.')
+            s.away.enabled = onoff
+            if (!onoff) {
+                setAutoAwayActive(false)
+                await clearAutoAwayTimerQuietly()
+            }
+            saveDb()
             return reply(onoff
-                ? '🌙 *Modo ausente activado.*\n> Responderé a los privados con:\n\n' + s.away.message
+                ? '🌙 *Modo ausente activado.*\n> Modo: *' + activeAiProvider(s) + '* · Privados y menciones/respuestas en grupos.'
                 : '☀️ *Modo ausente desactivado.*')
         }
 
@@ -1044,33 +1280,215 @@ export async function handleAwayAutoReply({ conn, msg, from, isGroup }) {
 }
 
 // ------------------------------------------------------------
+// Respuestas IA para modo ausente (xAI Grok -> Gemini -> fijo)
+// ------------------------------------------------------------
+const awayChatHistory = new Map() // chatKey -> [{ role, content }]
+const MAX_AWAY_HISTORY_MSGS = 8
+
+export function resetAwayHistory() {
+    awayChatHistory.clear()
+}
+
+export function extractXaiText(data) {
+    if (!data || typeof data !== 'object') return ''
+    if (typeof data.output_text === 'string' && data.output_text.trim()) {
+        return data.output_text.trim()
+    }
+    if (Array.isArray(data.output)) {
+        const parts = []
+        for (const item of data.output) {
+            if (!item || typeof item !== 'object') continue
+            if (typeof item.text === 'string' && item.text.trim()) parts.push(item.text.trim())
+            if (Array.isArray(item.content)) {
+                for (const c of item.content) {
+                    if (typeof c?.text === 'string' && c.text.trim()) parts.push(c.text.trim())
+                }
+            }
+        }
+        if (parts.length) return parts.join('\n').trim()
+    }
+    if (typeof data.choices?.[0]?.message?.content === 'string' && data.choices[0].message.content.trim()) {
+        return data.choices[0].message.content.trim()
+    }
+    return ''
+}
+
+async function fetchJsonWithTimeout(url, options = {}) {
+    const ctrl = new AbortController()
+    const timeout = Number.isFinite(runtime.aiTimeoutMs) ? runtime.aiTimeoutMs : 25000
+    const timer = setTimeout(() => ctrl.abort(), timeout)
+    try {
+        const res = await runtime.fetch(url, { ...options, signal: ctrl.signal })
+        if (!res || !res.ok) throw new Error('HTTP ' + (res?.status || 'error'))
+        return await res.json()
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
+async function callXaiResponses({ apiKey, model, systemPrompt, history, userText }) {
+    const input = [
+        { role: 'system', content: systemPrompt },
+        ...history,
+        { role: 'user', content: userText }
+    ]
+    const data = await fetchJsonWithTimeout('https://api.x.ai/v1/responses', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({ model, input })
+    })
+    const text = extractXaiText(data)
+    if (!text) throw new Error('Respuesta vacía de xAI')
+    return text
+}
+
+async function callGeminiFallback({ systemPrompt, history, userText }) {
+    const lines = [
+        'Instrucciones: ' + systemPrompt,
+        'Responde solo con el mensaje para enviar por WhatsApp, sin prefijos ni explicaciones.'
+    ]
+    if (history.length) {
+        lines.push('Contexto reciente:')
+        for (const h of history) {
+            lines.push((h.role === 'assistant' ? 'Asistente: ' : 'Contacto: ') + h.content)
+        }
+    }
+    lines.push('Mensaje nuevo: ' + userText)
+    const url = 'https://api.stephany.shop/ai/gemini?q=' + encodeURIComponent(lines.join('\n'))
+    const data = await fetchJsonWithTimeout(url, { method: 'GET' })
+    const text = (data?.status && typeof data?.result?.response === 'string')
+        ? data.result.response.trim()
+        : (typeof data?.result === 'string' ? data.result.trim() : '')
+    if (!text) throw new Error('Respuesta vacía de Gemini')
+    return text
+}
+
+function pushAwayHistory(chatKey, userText, assistantText) {
+    const list = awayChatHistory.get(chatKey) || []
+    list.push({ role: 'user', content: userText })
+    list.push({ role: 'assistant', content: assistantText })
+    while (list.length > MAX_AWAY_HISTORY_MSGS) list.shift()
+    awayChatHistory.set(chatKey, list)
+    if (awayChatHistory.size > 500) {
+        const first = awayChatHistory.keys().next().value
+        if (first) awayChatHistory.delete(first)
+    }
+}
+
+export async function generateAwayReply({ s = getMiniState(), chatKey, userText, senderName = '', isGroup = false }) {
+    if (!s.away.aiEnabled) return { text: s.away.message, provider: 'fixed' }
+    const systemPrompt = s.away.aiPrompt || DEFAULT_AWAY_PROMPT
+    const model = process.env.XAI_MODEL || s.away.aiModel || DEFAULT_XAI_MODEL
+    const who = senderName ? senderName : 'un contacto'
+    const cleanText = String(userText || '').trim() || '(envió un archivo o mensaje sin texto)'
+    const contextualUser = isGroup
+        ? '[Grupo - ' + who + ' mencionó o respondió a Leo]: ' + cleanText
+        : '[Chat privado de ' + who + ']: ' + cleanText
+    const history = (awayChatHistory.get(chatKey) || []).slice(-MAX_AWAY_HISTORY_MSGS)
+
+    const apiKey = getXaiApiKey()
+    if (apiKey) {
+        try {
+            const text = await callXaiResponses({ apiKey, model, systemPrompt, history, userText: contextualUser })
+            pushAwayHistory(chatKey, contextualUser, text)
+            return { text, provider: 'xai' }
+        } catch (e) {
+            console.error('[ MINI-BOT AUSENTE ] xAI falló, probando Gemini:', e?.message || e)
+        }
+    }
+
+    try {
+        const text = await callGeminiFallback({ systemPrompt, history, userText: contextualUser })
+        pushAwayHistory(chatKey, contextualUser, text)
+        return { text, provider: 'gemini' }
+    } catch (e) {
+        console.error('[ MINI-BOT AUSENTE ] Gemini falló, usando mensaje fijo:', e?.message || e)
+    }
+
+    return { text: s.away.message, provider: 'fixed' }
+}
+
+// ------------------------------------------------------------
 // Auto-respuesta de ausencia en el WhatsApp personal del owner
-// (comparte el mismo cooldown por contacto con el bot principal)
+// - Privados: responde a mensajes entrantes de otras personas
+// - Grupos: responde SOLO si mencionan al owner o responden a un mensaje suyo
 // ------------------------------------------------------------
 export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
     try {
         const s = getMiniState()
-        if (!s.away.enabled) return false
+        if (!isAwayActive(s)) return false
         const key = msg?.key || {}
-        if (!from || from.endsWith('@g.us') || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return false
+        if (!from || from === 'status@broadcast' || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return false
         if (key.fromMe) return false
+        if (isMiniBotSentMessage(key.id)) return false
         const m = msg?.message
         if (!m) return false
         if (!Object.keys(m).some(t => !NON_CONTENT_TYPES.has(t))) return false
 
-        const chatIds = await collectIds(conn, [from, key.remoteJidAlt])
+        const isGroup = from.endsWith('@g.us')
+        const senderRaw = isGroup ? [key.participant, key.participantAlt] : [from, key.remoteJidAlt]
+        const senderIds = await collectIds(conn, senderRaw)
+
+        // Nunca responder al bot principal ni a subbots
         for (const c of [global.mainConn, ...(global.conns || [])]) {
             if (!c?.user) continue
             const ids = await collectIds(c, [...botSelfIds(c)])
-            if (sameIdentity(chatIds, ids)) return false
+            if (sameIdentity(senderIds, ids)) return false
         }
 
-        const cooldownKey = [...chatIds].find(id => id.endsWith('@s.whatsapp.net')) || [...chatIds][0] || from
+        const ownerSelfIds = await collectIds(conn, [...botSelfIds(conn)])
+        if (sameIdentity(senderIds, ownerSelfIds)) return false
+
+        const body = extractBody(msg)
+
+        if (isGroup) {
+            const ctxInfo = extractContextInfo(msg)
+            const mentioned = Array.isArray(ctxInfo?.mentionedJid) ? ctxInfo.mentionedJid : []
+            const mentionedIds = mentioned.length ? await collectIds(conn, mentioned) : new Set()
+            let isMentioned = sameIdentity(mentionedIds, ownerSelfIds)
+            if (!isMentioned && body) {
+                for (const oid of ownerSelfIds) {
+                    if (!oid.endsWith('@s.whatsapp.net')) continue
+                    const digits = oid.split('@')[0].replace(/\D/g, '')
+                    if (digits && body.includes('@' + digits)) {
+                        isMentioned = true
+                        break
+                    }
+                }
+            }
+            let isReplyToOwner = false
+            if (ctxInfo?.participant) {
+                const qpIds = await collectIds(conn, [ctxInfo.participant])
+                isReplyToOwner = sameIdentity(qpIds, ownerSelfIds)
+            }
+            if (!isMentioned && !isReplyToOwner) return false
+        }
+
+        const senderKey = [...senderIds].find(id => id.endsWith('@s.whatsapp.net')) || [...senderIds][0] || (isGroup ? (key.participant || from) : from)
+        const cooldownKey = isGroup ? (from + ':' + senderKey) : senderKey
+        const cooldownMs = s.away.aiEnabled
+            ? (Number.isFinite(runtime.aiCooldownMs) ? runtime.aiCooldownMs : AWAY_AI_COOLDOWN_MS)
+            : (Number.isFinite(runtime.awayCooldownMs) ? runtime.awayCooldownMs : AWAY_COOLDOWN_MS)
         const now = Date.now()
         const last = awayCooldown.get(cooldownKey) || 0
-        if (now - last < AWAY_COOLDOWN_MS) return false
+        if (now - last < cooldownMs) return false
         awayCooldown.set(cooldownKey, now)
-        await conn.sendMessage(from, { text: s.away.message }, { quoted: msg })
+        if (awayCooldown.size > 5000) {
+            for (const [k, t] of awayCooldown) if (now - t > AWAY_COOLDOWN_MS) awayCooldown.delete(k)
+        }
+
+        const { text: replyText } = await generateAwayReply({
+            s,
+            chatKey: cooldownKey,
+            userText: body,
+            senderName: msg?.pushName || '',
+            isGroup
+        })
+        const sentRes = await conn.sendMessage(from, { text: replyText }, { quoted: msg })
+        trackMiniBotSentMessage(sentRes)
         return true
     } catch (e) {
         console.error('Error en auto-respuesta de ausencia (personal):', e)

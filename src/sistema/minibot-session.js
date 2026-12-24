@@ -21,12 +21,18 @@ import P from 'pino'
 import { Boom } from '@hapi/boom'
 import {
     PROJECT_ROOT,
+    DEFAULT_AUTO_AWAY_MINUTES,
     normalizeJid,
     extractBody,
     parseMiniCommand,
     runMiniCommand,
     handlePersonalAwayAutoReply,
-    getMiniState
+    getMiniState,
+    isAutoAwayActive,
+    setAutoAwayActive,
+    awaySummaryLabel,
+    trackMiniBotSentMessage,
+    isMiniBotSentMessage
 } from './minibot.js'
 
 export const PERSONAL_SESSION_DIR = path.join(PROJECT_ROOT, 'sessions', 'minibot-owner')
@@ -52,7 +58,9 @@ const state = {
     notify: null, // async (text) => {}
     notifyConn: null,
     notifyJid: null,
-    generation: 0
+    generation: 0,
+    offlineTimer: null,
+    lastPresence: null
 }
 
 // Permite inyectar dependencias en pruebas
@@ -60,7 +68,8 @@ const deps = {
     makeWASocket,
     useMultiFileAuthState,
     fetchLatestWaWebVersion,
-    sessionDir: PERSONAL_SESSION_DIR
+    sessionDir: PERSONAL_SESSION_DIR,
+    autoAwayDelayMs: null
 }
 export function setPersonalSessionDeps(opts = {}) {
     Object.assign(deps, opts)
@@ -94,6 +103,119 @@ function clearReconnectTimer() {
         clearTimeout(state.reconnectTimer)
         state.reconnectTimer = null
     }
+}
+
+export function clearAutoAwayTimer() {
+    if (state.offlineTimer) {
+        clearTimeout(state.offlineTimer)
+        state.offlineTimer = null
+    }
+}
+
+function getAutoAwayDelayMs(s) {
+    if (Number.isFinite(deps.autoAwayDelayMs) && deps.autoAwayDelayMs >= 0) return deps.autoAwayDelayMs
+    return Math.max(1, Number(s.away.autoMinutes) || DEFAULT_AUTO_AWAY_MINUTES) * 60 * 1000
+}
+
+function markOwnerOnline(reason = '') {
+    state.lastPresence = 'available'
+    clearAutoAwayTimer()
+    if (isAutoAwayActive()) {
+        setAutoAwayActive(false)
+        console.log('[ MINI-BOT PERSONAL ] Owner activo (' + reason + '); ausencia automática desactivada.')
+    }
+}
+
+async function activateAutoAway(sock) {
+    const s = getMiniState()
+    if (!s.away.autoEnabled) return false
+    if (isAutoAwayActive()) return false
+    setAutoAwayActive(true)
+    console.log('[ MINI-BOT PERSONAL ] Ausencia automática activada tras inactividad.')
+    const notifyGroup = String(s.away.notifyGroup || '').trim()
+    if (notifyGroup && notifyGroup.toLowerCase() !== 'off' && notifyGroup.endsWith('@g.us')) {
+        const targetSock = sock || state.sock
+        if (typeof targetSock?.sendMessage === 'function') {
+            try {
+                const noticeText = '🌙 *Modo ausente activado*\n\nLeo no está activo en WhatsApp en este momento. Si lo mencionas o le respondes, su asistente responderá por él.'
+                const sentRes = await targetSock.sendMessage(notifyGroup, { text: noticeText })
+                trackMiniBotSentMessage(sentRes)
+            } catch (e) {
+                console.error('[ MINI-BOT PERSONAL ] Error avisando ausencia al grupo:', e?.message || e)
+            }
+        }
+    }
+    return true
+}
+
+function scheduleAutoAway(sock) {
+    const s = getMiniState()
+    if (!s.away.autoEnabled) return
+    if (isAutoAwayActive()) return
+    if (state.offlineTimer) return
+    const delay = getAutoAwayDelayMs(s)
+    state.offlineTimer = setTimeout(() => {
+        state.offlineTimer = null
+        activateAutoAway(sock).catch(e => console.error('[ MINI-BOT PERSONAL ] auto-away:', e?.message || e))
+    }, delay)
+    state.offlineTimer.unref?.()
+}
+
+async function ownerPresenceIds(sock) {
+    const self = new Set()
+    const add = (j) => { const n = normalizeJid(j); if (n) self.add(n) }
+    add(sock?.user?.id)
+    add(sock?.user?.lid)
+    add(sock?.authState?.creds?.me?.id)
+    add(sock?.authState?.creds?.me?.lid)
+    const map = sock?.signalRepository?.lidMapping
+    if (map) {
+        for (const s of [...self]) {
+            try {
+                if (s.endsWith('@s.whatsapp.net')) {
+                    const lid = await map.getLIDForPN?.(s)
+                    if (lid) add(lid)
+                } else if (s.endsWith('@lid')) {
+                    const pn = await map.getPNForLID?.(s)
+                    if (pn) add(pn)
+                }
+            } catch {}
+        }
+    }
+    return self
+}
+
+export async function handlePersonalPresenceUpdate(sock, update) {
+    if (!update || typeof update !== 'object') return false
+    const presences = update.presences && typeof update.presences === 'object' ? update.presences : {}
+    const selfIds = await ownerPresenceIds(sock)
+    if (!selfIds.size) return false
+
+    let matched = null
+    for (const [jid, info] of Object.entries(presences)) {
+        const norm = normalizeJid(jid)
+        if (norm && selfIds.has(norm)) {
+            matched = info
+            break
+        }
+    }
+    if (!matched && update.id && selfIds.has(normalizeJid(update.id))) {
+        const first = Object.values(presences)[0]
+        if (first) matched = first
+    }
+    if (!matched) return false
+
+    const p = String(matched.lastKnownPresence || '').toLowerCase()
+    if (p === 'available' || p === 'composing' || p === 'recording') {
+        markOwnerOnline('presence:' + p)
+        return true
+    }
+    if (p === 'unavailable') {
+        state.lastPresence = 'unavailable'
+        scheduleAutoAway(sock)
+        return true
+    }
+    return false
 }
 
 function randomPairingCode() {
@@ -177,6 +299,10 @@ async function createSocket(gen) {
         handlePersonalUpsert(sock, m).catch(e => console.error('[ MINI-BOT PERSONAL ] mensaje:', e?.message))
     })
 
+    sock.ev.on('presence.update', (u) => {
+        handlePersonalPresenceUpdate(sock, u).catch(e => console.error('[ MINI-BOT PERSONAL ] presence:', e?.message))
+    })
+
     return sock
 }
 
@@ -196,6 +322,10 @@ async function handleConnectionUpdate(sock, gen, u) {
         state.pairingRequested = false
         const num = selfNumber(sock)
         console.log('[ MINI-BOT PERSONAL ] WhatsApp personal conectado: ' + num)
+        const ownJid = normalizeJid(sock?.user?.id || sock?.authState?.creds?.me?.id)
+        if (ownJid && typeof sock.presenceSubscribe === 'function') {
+            sock.presenceSubscribe(ownJid).catch(() => {})
+        }
         if (state.mode === 'code') {
             await notifyOwner('✅ *Tu WhatsApp personal quedó vinculado al mini-bot* (' + num + ').\n\n> Escríbete a ti mismo (chat contigo) *' + ((global.prefix && global.prefix[0]) || '.') + 'mb* para abrir el panel.')
         }
@@ -318,7 +448,7 @@ export function personalSessionStatusText() {
         '*🔢 Número vinculado:* ' + (info.number ? info.number : (info.hasCreds ? 'guardado' : '—')),
         '*⏱️ Activo desde:* ' + (info.connected ? fmtDuration(info.uptimeMs) : '—'),
         '*💾 Sesión guardada:* ' + (info.hasCreds ? 'Sí' : 'No'),
-        '*🌙 Ausente:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado'),
+        '*🌙 Ausente:* ' + awaySummaryLabel(s),
         '',
         '> ' + p + 'mb conectar [número] · ' + p + 'mb desconectar'
     ].join('\n')
@@ -395,6 +525,8 @@ export async function disconnectPersonalSession() {
     state.manualStop = true
     state.generation++
     clearReconnectTimer()
+    clearAutoAwayTimer()
+    setAutoAwayActive(false)
     const had = !!state.sock || fs.existsSync(deps.sessionDir)
     await closePersonalSocket(true)
     clearSessionDir()
@@ -412,6 +544,8 @@ export async function closePersonalSessionForExit() {
     state.manualStop = true
     state.generation++
     clearReconnectTimer()
+    clearAutoAwayTimer()
+    setAutoAwayActive(false)
     await closePersonalSocket(false)
     state.status = 'closed'
 }
@@ -488,6 +622,12 @@ export async function handlePersonalMessage(sock, msg) {
     const isGroup = from.endsWith('@g.us')
 
     if (key.fromMe) {
+        // Ignorar eco de mensajes enviados por el propio mini-bot
+        if (isMiniBotSentMessage(key.id)) return 'ignored'
+
+        // Mensaje genuino del owner desde su teléfono -> owner activo
+        markOwnerOnline('fromMe')
+
         // Mensajes escritos por el propio owner desde su WhatsApp personal:
         // valen en el chat contigo mismo, en cualquier privado y en cualquier grupo.
         const body = extractBody(msg)
@@ -495,7 +635,9 @@ export async function handlePersonalMessage(sock, msg) {
         if (!parsed) return 'ignored'
         const reply = async (text) => {
             if (!text) return
-            return sock.sendMessage(from, { text: String(text) }, { quoted: msg })
+            const sentRes = await sock.sendMessage(from, { text: String(text) }, { quoted: msg })
+            trackMiniBotSentMessage(sentRes)
+            return sentRes
         }
         try {
             await runMiniCommand({ conn: sock, from, reply, prefix: parsed.prefix, personal: true }, parsed)
@@ -507,9 +649,7 @@ export async function handlePersonalMessage(sock, msg) {
     }
 
     // Mensajes de otras personas: nunca ejecutan el mini-bot.
-    if (isGroup) return 'ignored' // ausencia nunca responde en grupos
-
-    // Privado de otra persona -> ausencia
+    // Privados y grupos (si mencionan o responden al owner) -> ausencia
     const replied = await handlePersonalAwayAutoReply({ conn: sock, msg, from })
     return replied ? 'away' : 'ignored'
 }
