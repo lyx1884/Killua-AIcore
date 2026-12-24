@@ -928,7 +928,51 @@ function applyAwayScopeToggle(s, t, p) {
         + '\n> ' + p + 'mb ausencia ' + (t.onoff ? 'off' : 'on') + ' grupos'
 }
 
+// ------------------------------------------------------------
+// Reacciones de WhatsApp (🕓 procesando, ✅ éxito, ❌ error)
+// ------------------------------------------------------------
+export async function reactToMessage(conn, from, msg, emoji) {
+    try {
+        const key = msg?.key
+        if (!key || typeof conn?.sendMessage !== 'function') return false
+        const res = await conn.sendMessage(key.remoteJid || from, { react: { text: emoji, key } })
+        trackMiniBotSentMessage(res)
+        return true
+    } catch {
+        return false
+    }
+}
+
+// ¿La respuesta del mini-bot indica error, uso inválido o subcomando desconocido?
+export function isMiniBotErrorReply(text) {
+    const t = String(text || '').trim()
+    if (!t) return false
+    if (/^(❌|⚠️|❓)/.test(t)) return true
+    if (/^>/.test(t) && /(inválid|Usa \*|Escribe |demasiado|No hay|No se encontr|no está conectado|No existe|no existe|fuera|no permitid)/i.test(t)) return true
+    if (/Fallaron \d+/.test(t)) return true
+    return false
+}
+
 export async function runMiniCommand(ctx, parsed) {
+    const react = (emoji) => reactToMessage(ctx?.conn, ctx?.from, ctx?.msg, emoji)
+    await react('🕓')
+    let sawError = false
+    const origReply = ctx.reply
+    const reply = async (text) => {
+        if (isMiniBotErrorReply(text)) sawError = true
+        return origReply(text)
+    }
+    try {
+        const result = await runMiniCommandCore({ ...ctx, reply }, parsed)
+        await react(sawError ? '❌' : '✅')
+        return result
+    } catch (e) {
+        await react('❌')
+        throw e
+    }
+}
+
+async function runMiniCommandCore(ctx, parsed) {
     const { conn, from, reply, prefix } = ctx
     const s = getMiniState()
     const p = prefix
@@ -1300,7 +1344,7 @@ export async function handleOwnerMiniBot({ conn, msg, from, isGroup, customPrefi
             return conn.sendMessage(from, { text: String(text) }, { quoted: msg })
         }
         try {
-            await runMiniCommand({ conn, from, reply, prefix: parsed.prefix }, parsed)
+            await runMiniCommand({ conn, from, reply, prefix: parsed.prefix, msg }, parsed)
         } catch (e) {
             console.error('Error en mini-bot:', e)
             await reply('❌ Error en el mini-bot: ' + (e?.message || e))
@@ -1683,6 +1727,7 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
         if (awayInFlight.has(cooldownKey)) return false
         awayInFlight.add(cooldownKey)
         awayCooldown.set(cooldownKey, now)
+        await reactToMessage(conn, from, msg, '🕓')
         if (awayCooldown.size > 5000) {
             for (const [k, t] of awayCooldown) if (now - t > AWAY_COOLDOWN_MS) awayCooldown.delete(k)
         }
@@ -1698,11 +1743,21 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
             if (provider === 'fixed' && s.away.aiEnabled) {
                 // Todas las IA fallaron: no repetir el mismo mensaje fijo durante varios minutos
                 const lastStatic = awayStaticSent.get(cooldownKey) || 0
-                if (Date.now() - lastStatic < staticMs) return false
+                if (Date.now() - lastStatic < staticMs) {
+                    await reactToMessage(conn, from, msg, '')
+                    return false
+                }
                 awayStaticSent.set(cooldownKey, Date.now())
             }
-            const sentRes = await conn.sendMessage(from, { text: replyText }, { quoted: msg })
+            let sentRes
+            try {
+                sentRes = await conn.sendMessage(from, { text: replyText }, { quoted: msg })
+            } catch (e) {
+                await reactToMessage(conn, from, msg, '❌')
+                throw e
+            }
             trackMiniBotSentMessage(sentRes)
+            await reactToMessage(conn, from, msg, '✅')
             // El intervalo corto cuenta desde que se envió la respuesta
             awayCooldown.set(cooldownKey, Date.now())
             return true

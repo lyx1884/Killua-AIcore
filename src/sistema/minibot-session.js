@@ -640,7 +640,7 @@ export async function handlePersonalMessage(sock, msg) {
             return sentRes
         }
         try {
-            await runMiniCommand({ conn: sock, from, reply, prefix: parsed.prefix, personal: true }, parsed)
+            await runMiniCommand({ conn: sock, from, reply, prefix: parsed.prefix, personal: true, msg }, parsed)
         } catch (e) {
             console.error('[ MINI-BOT PERSONAL ] comando:', e)
             await reply('❌ Error en el mini-bot: ' + (e?.message || e))
