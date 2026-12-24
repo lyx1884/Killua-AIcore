@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node --max-old-space-size=4096 --max-semi-space-size=2048 --optimize-for-size --use-strict --stack-size=8192 --max-http-header-size=131072 --no-warnings --dns-result-order=ipv4first index.js",
-    "postinstall": "node src/sistema/mini-wa-sync.js"
+    "postinstall": "node src/sistema/mini-wa.js"
   },
   "repository": {
     "type": "git",
