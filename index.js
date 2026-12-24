@@ -495,7 +495,8 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         const iAmPrimary = await isPrimaryBotForGroup(conn, from)
         if (!iAmPrimary) {
             const earlyBody = extractMessageBody(msg)
-            const earlyPrefixes = customPrefix ? [customPrefix] : getBotPrefixList(conn)
+            const earlyGroupPrefix = global.db?.data?.chats?.[from]?.prefix
+            const earlyPrefixes = customPrefix ? [customPrefix] : [...((typeof earlyGroupPrefix === 'string' && earlyGroupPrefix) ? [earlyGroupPrefix] : []), ...getBotPrefixList(conn)]
             const cmdCheck = getCommandFromBody(earlyBody, earlyPrefixes)
 
             if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary') {
@@ -579,10 +580,13 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         ? [conn.prefix || '!']
         : (Array.isArray(global.prefix) ? global.prefix : [global.prefix || '!'])
 
-    const usedPrefix = customPrefix || prefixList.find(p => {
+    const groupPrefix = isGroup ? global.db?.data?.chats?.[from]?.prefix : null
+    const activePrefixList = (typeof groupPrefix === 'string' && groupPrefix) ? [groupPrefix] : prefixList
+
+    const usedPrefix = customPrefix || activePrefixList.find(p => {
         const body = msg.message?.conversation || msg.message?.extendedTextMessage?.text || ''
         return body.startsWith(p)
-    }) || prefixList[0]
+    }) || activePrefixList[0]
 
     try {
         const pushName = msg.pushName || 'Usuario'
@@ -714,8 +718,9 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
             return conn.sendMessage(from, { text: `🪵*prefijo actual:* ${usedPrefix}` }, { quoted: msg })
         }
 
-        if (usedPrefix !== null && usedPrefix !== undefined && body.startsWith(usedPrefix)) {
-            const commandText = body.slice(usedPrefix.length).trim()
+        if (usedPrefix !== null && usedPrefix !== undefined && activePrefixList.some(p => p && body.startsWith(p))) {
+            const matchedPrefix = activePrefixList.find(p => p && body.startsWith(p)) || usedPrefix
+            const commandText = body.slice(matchedPrefix.length).trim()
             const args = commandText.split(/ +/)
             const command = args.shift().toLowerCase()
             const text = args.join(' ')
@@ -806,7 +811,7 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
             }
         }
 
-        await handleKilluaAiMessage({ conn, msg, from, isGroup, isOwner, sender: realSender, pushName, customPrefix })
+        await handleKilluaAiMessage({ conn, msg, from, isGroup, isOwner, sender: realSender, pushName, customPrefix: customPrefix || ((typeof groupPrefix === 'string' && groupPrefix) ? groupPrefix : null) })
     } catch (err) {
         console.error('Error en processMessage:', err)
     }

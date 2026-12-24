@@ -8,6 +8,29 @@ case 'setprefix': {
 
     if (!text) return reply(`🪵 *Por favor, ingresa el nuevo prefijo.*`)
 
+    const guardarDB = async () => {
+        try { if (typeof global.db?.write === 'function') await global.db.write() } catch {}
+    }
+
+    if (isGroup) {
+        const nuevo = text.trim()
+        if (!global.db.data.chats) global.db.data.chats = {}
+        if (!global.db.data.chats[from]) global.db.data.chats[from] = {}
+        const chat = global.db.data.chats[from]
+        if (['reset', 'default', 'quitar', 'reiniciar', 'global'].includes(nuevo.toLowerCase())) {
+            delete chat.prefix
+            await guardarDB()
+            const porDefecto = Array.isArray(global.prefix) ? global.prefix[0] : (global.prefix || '.')
+            return reply(`✅ *Este grupo vuelve a usar el prefijo general:* *${porDefecto}*`)
+        }
+        const prefijoGrupo = nuevo.split(',')[0].trim()
+        if (!prefijoGrupo) return reply(`🪵 *Por favor, ingresa el nuevo prefijo.*`)
+        if (prefijoGrupo.length > 3) return reply('❌ *El prefijo no puede tener más de 3 caracteres*')
+        chat.prefix = prefijoGrupo
+        await guardarDB()
+        return reply(`⚡️*_Prefijo de este grupo actualizado_*: *${prefijoGrupo}*\n> Solo cambia en este grupo. Los demás grupos y privados siguen igual.\n> Para volver al prefijo general usa *${prefijoGrupo}setprefix reset*`)
+    }
+
     const configPath = join(__dirname, 'src/core.js')
     let configContent = fs.readFileSync(configPath, 'utf8')
 
