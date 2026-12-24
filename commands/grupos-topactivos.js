@@ -1,6 +1,6 @@
 // category: grupos
-case 'topactivos': case 'activos': {
-    const descMap = { topactivos: 'ᴛᴏᴘ ᴍɪᴇᴍʙʀᴏs ᴀᴄᴛɪᴠᴏs', activos: 'ᴛᴏᴘ ᴍɪᴇᴍʙʀᴏs ᴀᴄᴛɪᴠᴏs' };
+case 'topactivos': {
+    const descMap = { topactivos: 'ᴛᴏᴘ ᴍɪᴇᴍʙʀᴏs ᴀᴄᴛɪᴠᴏs' };
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
     const G = await import('./src/sistema/group-tools.js')
     const A = await import('./src/sistema/group-activity.js')

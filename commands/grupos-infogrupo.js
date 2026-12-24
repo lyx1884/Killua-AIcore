@@ -1,6 +1,6 @@
 // category: grupos
-case 'infogrupo': case 'gpinfo': {
-    const descMap = { infogrupo: 'ɪɴғᴏʀᴍᴀᴄɪóɴ ᴅᴇʟ ɢʀᴜᴘᴏ', gpinfo: 'ɪɴғᴏʀᴍᴀᴄɪóɴ ᴅᴇʟ ɢʀᴜᴘᴏ' };
+case 'infogrupo': {
+    const descMap = { infogrupo: 'ɪɴғᴏʀᴍᴀᴄɪóɴ ᴅᴇʟ ɢʀᴜᴘᴏ' };
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
     const G = await import('./src/sistema/group-tools.js')
     await G.react(conn, from, msg, '🕓')

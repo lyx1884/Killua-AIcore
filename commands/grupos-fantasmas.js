@@ -1,6 +1,6 @@
 // category: grupos
-case 'fantasmas': case 'inactivos': {
-    const descMap = { fantasmas: 'ᴠᴇʀ ᴍɪᴇᴍʙʀᴏs ғᴀɴᴛᴀsᴍᴀs', inactivos: 'ᴠᴇʀ ᴍɪᴇᴍʙʀᴏs ғᴀɴᴛᴀsᴍᴀs' };
+case 'fantasmas': {
+    const descMap = { fantasmas: 'ᴠᴇʀ ᴍɪᴇᴍʙʀᴏs ғᴀɴᴛᴀsᴍᴀs' };
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
     const G = await import('./src/sistema/group-tools.js')
     const A = await import('./src/sistema/group-activity.js')

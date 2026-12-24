@@ -1,5 +1,4 @@
 // category: descargas
-case 'x':
 case 'twitter': {
   const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴅᴇ x'
 
