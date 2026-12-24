@@ -1,4 +1,6 @@
+// category: utilidades
 case 'delprimary': {
+    const desc = 'ǫᴜɪᴛᴀʀ ʙᴏᴛ ᴘʀɪᴍᴀʀɪᴏ'
     if (!isGroup) return reply('> `Solo funciona en grupos`')
 
     const admin = await checkAdmin(conn, from, sender, altSender)
