@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Top Activos System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'topactivos': {
     const descMap = { topactivos: 'ᴛᴏᴘ ᴍɪᴇᴍʙʀᴏs ᴀᴄᴛɪᴠᴏs' };

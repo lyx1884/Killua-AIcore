@@ -1,7 +1,13 @@
+/*
+ # ------------√ ×------------
+    # Conectar Mini-Bot System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: admin
 case 'conectarminibot': {
     const descMap = { conectarminibot: 'ᴠɪɴᴄᴜʟᴀʀ ᴍɪɴɪ-ʙᴏᴛ' };
-    // Vincula el WhatsApp personal del owner al mini-bot (solo código de 8 caracteres, sin QR)
     if (!isOwner) {
         return reply(`*🌴 Este Comando No Esta Disponible En Mi Base De Datos*: *${command}*\n\n> _Te Recomiendo Usar *${usedPrefix}help* para ver los comandos disponibles._`)
     }

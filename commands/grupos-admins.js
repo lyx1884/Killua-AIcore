@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Admins System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'admins': {
     const descMap = { admins: 'ᴠᴇʀ ᴀᴅᴍɪɴs ᴅᴇʟ ɢʀᴜᴘᴏ' };

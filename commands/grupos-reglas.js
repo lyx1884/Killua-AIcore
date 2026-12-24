@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Reglas System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'reglas': {
     const descMap = { reglas: 'ᴠᴇʀ ʀᴇɢʟᴀs ᴅᴇʟ ɢʀᴜᴘᴏ', setreglas: 'ᴄᴀᴍʙɪᴀʀ ʀᴇɢʟᴀs ᴅᴇʟ ɢʀᴜᴘᴏ' };

@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Sugerencias System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: info
 case 'sugerencia': {
     const desc = 'ᴇɴᴠɪᴀʀ sᴜɢᴇʀᴇɴᴄɪᴀ ᴀʟ sᴛᴀғғ'

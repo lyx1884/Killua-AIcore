@@ -39,17 +39,12 @@ case 'kick': {
         for (let user of usersToKick) {
             const targetJid = await resolveParticipantForGroup(conn, from, user)
             const resultado = await conn.groupParticipantsUpdate(from, [targetJid], 'remove')
-            // Si WhatsApp devuelve un error para ese participante, no se expulsó
             const fallo = Array.isArray(resultado) && resultado.length > 0 &&
                 resultado.every(r => r?.status && String(r.status) !== '200')
             if (!fallo) expulsados.push(targetJid)
         }
         await reply(`> 🟢 *${usersToKick.length} usuario(s) expulsado(s)*`)
 
-        // Despedida: se dispara desde el propio comando porque, cuando el bot expulsa,
-        // el evento group-participants.update puede no llegar o no procesarse.
-        // Si el evento sí llega, handleGroupParticipants descarta el duplicado.
-        // Respeta el ajuste de despedida (.bye on/off) y setprimary.
         if (expulsados.length && typeof global.handleGroupParticipants === 'function') {
             await global.handleGroupParticipants(conn, {
                 id: from,

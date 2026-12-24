@@ -482,7 +482,6 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     if (!from) return
     const isGroup = from.endsWith('@g.us')
 
-    // ===== SETPRIMARY FILTER (bloquea subbots en mensajes, comandos, mute, anticall y antilink) =====
     if (isGroup && global.db?.data?.chats?.[from]?.primaryBot) {
         const iAmPrimary = await isPrimaryBotForGroup(conn, from)
         if (!iAmPrimary) {
@@ -496,14 +495,10 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
 
             const connectedPrimary = await findConnectedPrimaryBot(from)
             if (connectedPrimary) {
-                // Si el bot primario está conectado, los subbots siempre permanecen en silencio.
-                // El bot oficial solo interviene si el primario es un subbot cuyo prefijo no coincide con este comando.
                 if (conn !== global.mainConn) return
                 const primaryCmd = getCommandFromBody(earlyBody, getBotPrefixList(connectedPrimary))
                 if (primaryCmd === 'setprimary' || primaryCmd === 'delprimary') return
             } else {
-                // Si el bot primario está desconectado, permitir recuperación desde el bot oficial
-                // (o el primer subbot conectado si el oficial no está disponible) para no bloquear el grupo.
                 const fallbackConn = global.mainConn?.user
                     ? global.mainConn
                     : (global.conns || []).find(c => c?.user && c.isConnected !== false)
@@ -659,7 +654,6 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         const type = Object.keys(msg.message).find(v => v !== 'messageContextInfo' && v !== 'senderKeyDistributionMessage')
         if (!type) return
 
-        // Actividad por grupo (.fantasmas / .topactivos): cuenta mensajes reales de miembros, no del bot
         if (isGroup && !msg.key.fromMe && !['protocolMessage', 'reactionMessage', 'pollUpdateMessage', 'encReactionMessage'].includes(type)) {
             try {
                 const botIds = await getBotIdentifiers(conn)
@@ -680,12 +674,7 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
 
         body = typeof body === 'string' ? body.trim() : ''
 
-        // ===== MINI-BOT DEL OWNER =====
-        // El bot oficial NO atiende .mb/.minibot/.panel ni la auto-respuesta de ausencia:
-        // ese sistema solo vive en el WhatsApp personal del owner.
-        // Aquí solo se respeta la pausa / modo privado que el owner activa desde su mini-bot.
         if (isBlockedByMiniBotMode(isOwner)) return
-        // ===== /MINI-BOT =====
 
         printLog(msg, conn)
 
@@ -1023,7 +1012,6 @@ async function startBot() {
                 } catch {}
             }
             setTimeout(() => reconectarSockets(conn, global.processMessage), 5000)
-            // Mini-bot: reconectar el WhatsApp personal del owner si ya estaba vinculado
             setTimeout(() => { autoStartPersonalSession().catch(() => {}) }, 2000)
         }
 

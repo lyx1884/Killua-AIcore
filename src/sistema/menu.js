@@ -296,7 +296,6 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
         'general': '> *_✐Comandos generales._*'
     };
 
-    // Une categorías equivalentes (p. ej. 'grupo' y 'grupos') para que una no sobrescriba a la otra
     const mergedCommands = {}
     for (const [cat, commands] of Object.entries(allCommands)) {
         const key = categoriasMap[cat] || cat

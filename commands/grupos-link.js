@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Link Grupo System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'linkgrupo': {
     const descMap = { linkgrupo: 'ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ', revoke: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ' };

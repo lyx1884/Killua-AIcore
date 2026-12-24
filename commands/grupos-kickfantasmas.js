@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Kick Fantasmas System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'kickfantasmas': {
     const desc = 'ᴇxᴘᴜʟsᴀʀ ғᴀɴᴛᴀsᴍᴀs'

@@ -1,9 +1,10 @@
-// ============================================================
-//  Mini-Bot Privado del Owner  —  Killua-AIcore
-//  Solo responde al número personal del owner y SOLO en chat
-//  privado (o en el chat contigo mismo si el bot está vinculado
-//  al propio WhatsApp del owner).
-// ============================================================
+/*
+ # ------------√ ×------------
+    # Mini-Bot System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -15,14 +16,13 @@ const execPromise = promisify(exec)
 const execFilePromise = promisify(execFile)
 
 const __filename = fileURLToPath(import.meta.url)
-// src/sistema/minibot.js -> raíz del proyecto
 export const PROJECT_ROOT = path.resolve(path.dirname(__filename), '..', '..')
 
 export const DEFAULT_AWAY_MESSAGE = 'Hola, en este momento no me encuentro disponible. Te responderé en cuanto pueda.'
 export const DEFAULT_AWAY_PROMPT = 'Eres el asistente personal de Leo en WhatsApp. Leo no está disponible en este momento. Responde por él de forma natural, amable, breve y en español (máximo 2-3 frases). Ayuda con lo que puedas si es algo sencillo o toma nota del recado para avisarle cuando regrese. No inventes datos privados ni compromisos por él.'
 export const DEFAULT_XAI_MODEL = 'grok-4.7'
-export const AWAY_COOLDOWN_MS = 12 * 60 * 1000 // 12 minutos (modo mensaje fijo)
-export const AWAY_AI_COOLDOWN_MS = 6 * 1000 // 6 segundos (modo IA)
+export const AWAY_COOLDOWN_MS = 12 * 60 * 1000
+export const AWAY_AI_COOLDOWN_MS = 6 * 1000
 
 let envLoaded = false
 export function loadEnvFile(force = false) {
@@ -60,9 +60,6 @@ export function activeAiProvider(s = getMiniState()) {
 
 const MENU_COMMANDS = new Set(['minibot', 'mb', 'panel'])
 
-// ------------------------------------------------------------
-// Utilidades JID / owner
-// ------------------------------------------------------------
 export function normalizeJid(jid) {
     if (!jid || typeof jid !== 'string') return ''
     let j = jid.trim()
@@ -153,9 +150,6 @@ function sameIdentity(aSet, bSet) {
     return false
 }
 
-// ------------------------------------------------------------
-// Estado persistente en global.db.data.minibot
-// ------------------------------------------------------------
 export function getMiniState() {
     if (!global.db) global.db = { data: {} }
     if (!global.db.data) global.db.data = {}
@@ -175,12 +169,10 @@ export function getMiniState() {
     return s
 }
 
-// El modo ausente es 100% manual: solo cambia con .mb ausente on/off
 export function isAwayActive(s = getMiniState()) {
     return Boolean(s.away.enabled)
 }
 
-// IDs de mensajes enviados por el propio mini-bot (para no confundirlos con actividad del owner)
 const sentBotMsgIds = new Set()
 
 export function trackMiniBotSentMessage(res) {
@@ -208,9 +200,6 @@ function saveDb() {
     return false
 }
 
-// ------------------------------------------------------------
-// ¿Este mensaje viene del chat privado del owner?
-// ------------------------------------------------------------
 export async function detectOwnerPrivateChat(conn, msg) {
     const key = msg?.key || {}
     const from = key.remoteJid
@@ -224,8 +213,6 @@ export async function detectOwnerPrivateChat(conn, msg) {
     const chatIsBotSelf = sameIdentity(chatIds, selfIds)
 
     if (key.fromMe) {
-        // Escrito por la propia cuenta vinculada: solo vale en el chat con uno mismo
-        // (bot vinculado al WhatsApp del owner) si esa cuenta es un owner.
         if (!chatIsBotSelf) return { ok: false }
         if (!idsMatchOwner(selfIds) && !idsMatchOwner(chatIds)) return { ok: false }
         return { ok: true, isSelfChat: true, chatIds }
@@ -236,9 +223,6 @@ export async function detectOwnerPrivateChat(conn, msg) {
     return { ok: true, isSelfChat: false, chatIds }
 }
 
-// ------------------------------------------------------------
-// Parseo
-// ------------------------------------------------------------
 function prefixesFor(conn, customPrefix) {
     if (customPrefix) return [customPrefix]
     if (conn?.isSocket) return [conn.prefix || '#']
@@ -248,7 +232,6 @@ function prefixesFor(conn, customPrefix) {
 
 const MESSAGE_WRAPPERS = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage', 'editedMessage', 'groupMentionedMessage', 'botInvokeMessage', 'associatedChildMessage', 'lottieStickerMessage']
 
-// Abre envoltorios anidados (mensajes temporales, ver una vez, editados, etc.)
 export function unwrapMessageContent(message) {
     let inner = message
     for (let depth = 0; depth < 10 && inner && typeof inner === 'object'; depth++) {
@@ -321,10 +304,6 @@ export function parseMiniCommand(body, prefixes) {
     return { prefix: p, head, sub, args: parts, text: parts.join(' '), body }
 }
 
-// Texto libre después de los primeros `skipTokens` tokens del comando, conservando
-// saltos de línea, líneas en blanco e indentación tal como los escribió el owner.
-// Solo se quitan los espacios/tabs que separan el comando del texto y, si el texto
-// empieza en la línea siguiente, ese único salto de línea.
 export function rawTailText(body, skipTokens) {
     if (!body) return ''
     const re = /\S+/g
@@ -341,15 +320,11 @@ export function rawTailText(body, skipTokens) {
     return rest.replace(/\s+$/, '')
 }
 
-// Tokens antes del texto libre: prefijo + comando + subcomando + argumentos previos
 function tailAfter(parsed, tokensBeforeText) {
     if (typeof parsed?.body !== 'string') return null
     return rawTailText(parsed.body, tokensBeforeText)
 }
 
-// ------------------------------------------------------------
-// Formato
-// ------------------------------------------------------------
 function fmtDuration(ms) {
     if (!Number.isFinite(ms) || ms < 0) ms = 0
     let s = Math.floor(ms / 1000)
@@ -430,9 +405,6 @@ function mainBotCommands() {
     return [...names].sort((a, b) => a.localeCompare(b))
 }
 
-// ------------------------------------------------------------
-// Navegación segura de carpetas (solo dentro de la raíz)
-// ------------------------------------------------------------
 const HIDDEN_ENTRIES = new Set(['node_modules', '.git'])
 
 export function safeResolve(root, rel) {
@@ -440,7 +412,6 @@ export function safeResolve(root, rel) {
     try { base = fs.realpathSync(root) } catch { return { ok: false, reason: 'No se pudo leer la raíz' } }
     let requested = String(rel || '.').trim() || '.'
     if (requested.includes('\0')) return { ok: false, reason: 'Ruta inválida' }
-    // Una ruta absoluta solo se acepta si está dentro de la raíz
     const target = path.isAbsolute(requested) ? path.resolve(requested) : path.resolve(base, requested)
     const inside = (x) => x === base || x.startsWith(base + path.sep)
     if (!inside(target)) return { ok: false, reason: 'No puedes salir de la carpeta raíz del bot' }
@@ -475,9 +446,6 @@ export function listDirectory(root, rel) {
     return '📂 *Carpeta:* /' + (r.rel === '.' ? '' : r.rel) + '\n\n' + (lines.join('\n') || '(vacía)') + more + parent
 }
 
-// ------------------------------------------------------------
-// Métricas del servidor
-// ------------------------------------------------------------
 function cpuTimes() {
     let idle = 0, total = 0
     for (const c of os.cpus() || []) {
@@ -557,9 +525,6 @@ export async function serverMetricsText() {
     ].join('\n')
 }
 
-// ------------------------------------------------------------
-// Reinicio / apagado / actualización
-// ------------------------------------------------------------
 const defaultFetch = (...args) => fetch(...args)
 const runtime = {
     restart: () => process.exit(0),
@@ -604,7 +569,6 @@ async function doShutdown(reply) {
     setTimeout(() => runtime.shutdown(0), runtime.shutdownDelay)
 }
 
-// Devuelve el remoto/rama a usar cuando la rama actual no tiene upstream configurado
 async function pullTargetFallback(runCmd) {
     try {
         await runCmd('git rev-parse --abbrev-ref --symbolic-full-name @{u}')
@@ -693,10 +657,6 @@ async function checkUpdates(reply) {
     }
 }
 
-// ------------------------------------------------------------
-// Menú
-// ------------------------------------------------------------
-// Decoración igual a la del menú oficial (src/sistema/menu.js)
 const MINI_MENU_SECTIONS = [
     ['𝐏𝐀𝐍𝐄𝐋 / 𝐄𝐒𝐓𝐀𝐃𝐎', '> *_✐Estado, estadísticas y comandos del mini-bot._*', [
         ['mb', 'Este menú ({p}minibot / {p}panel)'],
@@ -775,7 +735,6 @@ export function awayStatusText(s = getMiniState(), p = '.') {
     ].join('\n')
 }
 
-// Indicador en vivo 🟢/🔴 para cada opción activable del menú
 function menuItemStatus(cmd, s) {
     const on = (v) => v ? '🟢' : '🔴'
     switch (cmd) {
@@ -832,11 +791,6 @@ export function miniMenuText(p) {
     return titulo + encabezado + secciones + pie
 }
 
-// ------------------------------------------------------------
-// Ejecución de comandos del mini-bot
-// ------------------------------------------------------------
-// Número por defecto para vincular: el del chat privado del owner que envía el comando,
-// o el primer owner numérico de global.owner.
 async function defaultOwnerNumber(conn, ctx) {
     const candidates = []
     if (!ctx?.personal && ctx?.from) candidates.push(ctx.from)
@@ -860,11 +814,6 @@ async function defaultOwnerNumber(conn, ctx) {
     return ''
 }
 
-// ------------------------------------------------------------
-// Grupos: lista EN VIVO del bot principal (groupFetchAllParticipating).
-// database.json guarda grupos históricos (incluidos los que el bot ya dejó),
-// así que solo se usa como respaldo si la consulta en vivo no está disponible o falla.
-// ------------------------------------------------------------
 function dbGroupName(jid) {
     const c = global.db?.data?.chats?.[jid] || {}
     return c.name || c.subject || ''
@@ -915,8 +864,6 @@ export async function fetchLiveGroups(mainConn = global.mainConn) {
     return dbGroupList()
 }
 
-// ¿El bot principal es admin (o superadmin) del grupo según sus participantes?
-// Devuelve true / false, o null si no se puede saber (sin lista de participantes).
 async function botAdminState(main, participants) {
     if (!Array.isArray(participants) || !participants.length) return null
     const self = await collectIds(main, [...botSelfIds(main)])
@@ -943,7 +890,6 @@ function groupLabel(g) {
     return (g && (g.subject || dbGroupName(g.id))) || (g?.id ? g.id : 'grupo desconocido')
 }
 
-// Motivo claro cuando falla el envío a un grupo
 async function sendFailureReason(main, g, e) {
     if (!isForbiddenError(e)) return String(e?.message || e)
     let announce = !!g.announce
@@ -979,7 +925,6 @@ async function broadcastNotice(reply, text, p) {
     const failed = []
     for (let k = 0; k < targets.length; k++) {
         const g = targets[k]
-        // Grupo cerrado (solo admins) donde el bot no es admin: no se intenta, se informa con el nombre
         if (g.announce && (await botAdminState(sender, g.participants)) === false) {
             failed.push(groupLabel(g) + ' (cerrado (solo admins, el bot no es admin))')
             continue
@@ -1002,7 +947,6 @@ function isAllToken(v) {
     return ['all', 'todos', 'todas'].includes(String(v || '').toLowerCase())
 }
 
-// Alcance de la auto-respuesta de ausencia: privados / grupos
 function awayScopeFromToken(t) {
     const x = String(t || '').toLowerCase()
     if (['privado', 'privados', 'private', 'priv'].includes(x)) return 'private'
@@ -1010,7 +954,6 @@ function awayScopeFromToken(t) {
     return null
 }
 
-// 'on privado', 'privado on', 'off grupos', 'grupos off'... (exactamente 2 tokens)
 function parseAwayScopeToggle(a, b) {
     const ta = String(a || '').toLowerCase()
     const tb = String(b || '').toLowerCase()
@@ -1020,7 +963,6 @@ function parseAwayScopeToggle(a, b) {
     if (onA !== null && scopeB) return { scope: scopeB, onoff: onA }
     const scopeA = awayScopeFromToken(ta)
     const onB = parseOnOff(tb)
-    // 'grupo off' se reserva para el grupo de aviso automático
     if (scopeA && onB !== null && !(scopeA === 'groups' && ['grupo', 'group'].includes(ta) && onB === false)) return { scope: scopeA, onoff: onB }
     return null
 }
@@ -1036,9 +978,6 @@ function applyAwayScopeToggle(s, t, p) {
         + '\n> ' + p + 'mb ausencia ' + (t.onoff ? 'off' : 'on') + ' grupos'
 }
 
-// ------------------------------------------------------------
-// Reacciones de WhatsApp (🕓 procesando, ✅ éxito, ❌ error)
-// ------------------------------------------------------------
 export async function reactToMessage(conn, from, msg, emoji) {
     try {
         const key = msg?.key
@@ -1051,7 +990,6 @@ export async function reactToMessage(conn, from, msg, emoji) {
     }
 }
 
-// ¿La respuesta del mini-bot indica error, uso inválido o subcomando desconocido?
 export function isMiniBotErrorReply(text) {
     const t = String(text || '').trim()
     if (!t) return false
@@ -1152,7 +1090,6 @@ async function runMiniCommandCore(ctx, parsed) {
         }
 
         case 'privado': case 'private': case 'self': {
-            // Nunca activa el modo solo-owners del bot principal (eso es '.mb modo privado')
             if (args.length === 1 && ['on', 'off', 'activar', 'desactivar', 'si', 'sí', 'no', '1', '0'].includes(String(args[0]).toLowerCase())) {
                 return reply(applyAwayScopeToggle(s, { scope: 'private', onoff: parseOnOff(args[0]) }, p))
             }
@@ -1356,7 +1293,6 @@ async function runMiniCommandCore(ctx, parsed) {
 
         case 'conectar': case 'vincular': {
             const mod = await import('./minibot-session.js')
-            // Solo vinculación por código de número (sin QR)
             let phone = String(args.join('')).replace(/\D/g, '')
             if (!phone) phone = await defaultOwnerNumber(conn, ctx)
             const res = await mod.startPersonalPairing({ phone, notifyConn: conn, notifyJid: from })
@@ -1398,14 +1334,10 @@ async function runMiniCommandCore(ctx, parsed) {
     }
 }
 
-// ------------------------------------------------------------
-// Hook principal llamado desde index.js (global.processMessage)
-// Devuelve true si el mensaje fue manejado por el mini-bot.
-// ------------------------------------------------------------
 export async function handleOwnerMiniBot({ conn, msg, from, isGroup, customPrefix }) {
     try {
         if (isGroup) return false
-        if (conn?.isSocket) return false // solo en el bot principal
+        if (conn?.isSocket) return false
         const body = extractBody(msg)
         const prefixes = prefixesFor(conn, customPrefix)
         const parsed = parseMiniCommand(body, prefixes)
@@ -1430,18 +1362,12 @@ export async function handleOwnerMiniBot({ conn, msg, from, isGroup, customPrefi
     }
 }
 
-// ------------------------------------------------------------
-// Pausa / modo privado global (persistido). El owner nunca queda bloqueado.
-// ------------------------------------------------------------
 export function isBlockedByMiniBotMode(isOwner) {
     if (isOwner) return false
     const s = getMiniState()
     return !!(s.paused || s.onlyOwner)
 }
 
-// ------------------------------------------------------------
-// Auto-respuesta de ausencia en privados
-// ------------------------------------------------------------
 const awayCooldown = global.__miniBotAwayCooldown instanceof Map ? global.__miniBotAwayCooldown : (global.__miniBotAwayCooldown = new Map())
 export function resetAwayCooldown() { awayCooldown.clear() }
 export function setAwayCooldownEntry(key, t) { awayCooldown.set(key, t) }
@@ -1453,17 +1379,17 @@ export async function handleAwayAutoReply({ conn, msg, from, isGroup }) {
         const s = getMiniState()
         if (!s.away.enabled) return false
         if (isGroup) return false
-        if (conn?.isSocket) return false // solo el bot principal
+        if (conn?.isSocket) return false
         const key = msg?.key || {}
         if (!from || from.endsWith('@g.us') || from === 'status@broadcast' || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return false
-        if (key.fromMe) return false // mensajes propios / chat con uno mismo
+        if (key.fromMe) return false
         const m = msg?.message
         if (!m) return false
         const types = Object.keys(m).filter(t => !NON_CONTENT_TYPES.has(t))
         if (!types.length) return false
 
         const chatIds = await collectIds(conn, [from, key.remoteJidAlt])
-        if (idsMatchOwner(chatIds)) return false // el owner nunca recibe auto-respuesta
+        if (idsMatchOwner(chatIds)) return false
         const selfIds = await collectIds(conn, [...botSelfIds(conn)])
         if (sameIdentity(chatIds, selfIds)) return false
         for (const c of [global.mainConn, ...(global.conns || [])]) {
@@ -1486,15 +1412,12 @@ export async function handleAwayAutoReply({ conn, msg, from, isGroup }) {
     }
 }
 
-// ------------------------------------------------------------
-// Respuestas IA para modo ausente (xAI Grok -> Gemini -> fijo)
-// ------------------------------------------------------------
 const awayInFlight = new Set()
 const awayStaticSent = new Map()
-const awayChatHistory = new Map() // chatKey -> { at, msgs: [{ role, content }] }
+const awayChatHistory = new Map()
 const MAX_AWAY_HISTORY_MSGS = 8
-export const AWAY_HISTORY_TTL_MS = 30 * 60 * 1000 // el contexto expira tras 30 min sin actividad
-export const AWAY_STATIC_COOLDOWN_MS = 8 * 60 * 1000 // si se usó el mensaje fijo, no repetirlo antes de 8 min
+export const AWAY_HISTORY_TTL_MS = 30 * 60 * 1000
+export const AWAY_STATIC_COOLDOWN_MS = 8 * 60 * 1000
 
 export function resetAwayHistory() {
     awayChatHistory.clear()
@@ -1620,13 +1543,9 @@ function buildAwayPromptLines({ systemPrompt, history, userText }) {
     return lines
 }
 
-// Descarga JSON con fetch y, si fetch falla (red/timeout/parseo), reintenta con axios (el mismo cliente que usa .ia)
 async function getJsonWithFallbackTransport(url) {
-    // Si las pruebas inyectan otro fetch, usarlo directamente (sin salir a la red real)
-    // Solo un fetch simulado inyectado por pruebas reemplaza a axios; el fetch global usa axios primero
     if (runtime.fetch !== defaultFetch && runtime.fetch !== fetch) return fetchJsonWithTimeout(url, { method: 'GET', headers: { 'Accept': 'application/json' } })
     const timeout = Number.isFinite(runtime.aiTimeoutMs) ? runtime.aiTimeoutMs : 25000
-    // axios primero: es el mismo cliente que usa el comando oficial .ia
     try {
         const { default: axios } = await import('axios')
         const { data } = await axios.get(url, { timeout, headers: { 'Accept': 'application/json' } })
@@ -1659,7 +1578,6 @@ async function callGeminiFallback({ systemPrompt, history, userText }) {
     throw lastErr || new Error('Gemini falló')
 }
 
-// Respaldo adicional: endpoint ChatGPT que ya usa el bot oficial (.gpt)
 async function callChatGptFallback({ systemPrompt, history, userText }) {
     const key = String(global.apikey || 'KeyCore')
     const prompt = buildAwayPromptLines({ systemPrompt, history, userText }).join('\n')
@@ -1735,13 +1653,11 @@ export async function generateAwayReply({ s = getMiniState(), chatKey, userText,
     return { text: s.away.message, provider: 'fixed' }
 }
 
-// Parte numérica/base de un JID, sin :device ni servidor (para comparar PN y LID por separado)
 function jidUser(j) {
     const n = normalizeJid(typeof j === 'string' ? j : '')
     return n ? n.split('@')[0].split(':')[0] : ''
 }
 
-// IDs propios del WhatsApp personal (número + LID), aprendiendo el LID desde los participantes del grupo si hace falta
 async function personalOwnerIds(conn, groupJid = '') {
     const ids = await collectIds(conn, [...botSelfIds(conn)])
     const phones = new Set([...ids].filter(i => i.endsWith('@s.whatsapp.net')).map(jidUser).filter(Boolean))
@@ -1768,7 +1684,6 @@ async function personalOwnerIds(conn, groupJid = '') {
     return { ids, phones, lids }
 }
 
-// ¿Alguno de estos JIDs (PN o LID, con o sin :device) es el propio WhatsApp personal?
 function matchesPersonalOwner(jids, owner) {
     for (const raw of jids || []) {
         if (typeof raw !== 'string' || !raw) continue
@@ -1782,11 +1697,6 @@ function matchesPersonalOwner(jids, owner) {
     return false
 }
 
-// ------------------------------------------------------------
-// Auto-respuesta de ausencia en el WhatsApp personal del owner
-// - Privados: responde a mensajes entrantes de otras personas
-// - Grupos: responde SOLO si mencionan al owner o responden a un mensaje suyo
-// ------------------------------------------------------------
 export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
     try {
         const s = getMiniState()
@@ -1805,7 +1715,6 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
         const senderRaw = isGroup ? [key.participant, key.participantAlt] : [from, key.remoteJidAlt]
         const senderIds = await collectIds(conn, senderRaw)
 
-        // Nunca responder al bot principal ni a subbots
         for (const c of [global.mainConn, ...(global.conns || [])]) {
             if (!c?.user) continue
             const ids = await collectIds(c, [...botSelfIds(c)])
@@ -1857,9 +1766,7 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
         const staticMs = Number.isFinite(runtime.staticCooldownMs) ? runtime.staticCooldownMs : AWAY_STATIC_COOLDOWN_MS
         const now = Date.now()
         const last = awayCooldown.get(cooldownKey) || 0
-        // IA activa: intervalo corto anti-spam; IA apagada: cooldown largo del mensaje fijo
         if (now - last < (s.away.aiEnabled ? aiShortMs : fixedMs)) return false
-        // Evitar respuestas simultáneas/duplicadas mientras la IA está generando
         if (awayInFlight.has(cooldownKey)) return false
         awayInFlight.add(cooldownKey)
         awayCooldown.set(cooldownKey, now)
@@ -1877,7 +1784,6 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
                 isGroup
             })
             if (provider === 'fixed' && s.away.aiEnabled) {
-                // Todas las IA fallaron: no repetir el mismo mensaje fijo durante varios minutos
                 const lastStatic = awayStaticSent.get(cooldownKey) || 0
                 if (Date.now() - lastStatic < staticMs) {
                     await reactToMessage(conn, from, msg, '')
@@ -1894,7 +1800,6 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
             }
             trackMiniBotSentMessage(sentRes)
             await reactToMessage(conn, from, msg, '✅')
-            // El intervalo corto cuenta desde que se envió la respuesta
             awayCooldown.set(cooldownKey, Date.now())
             return true
         } finally {

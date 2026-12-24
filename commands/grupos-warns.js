@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Warns System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'warn': {
     const descMap = { warn: 'ᴀᴅᴠᴇʀᴛɪʀ ᴍɪᴇᴍʙʀᴏ', unwarn: 'ǫᴜɪᴛᴀʀ ᴀᴅᴠᴇʀᴛᴇɴᴄɪᴀ', warns: 'ᴠᴇʀ ᴀᴅᴠᴇʀᴛᴇɴᴄɪᴀs' };
@@ -38,7 +45,6 @@ case 'warn': {
     if (!global.db.data.chats[from]) global.db.data.chats[from] = {}
     const chat = global.db.data.chats[from]
     if (!chat.warns || typeof chat.warns !== 'object') chat.warns = {}
-    // Busca registro previo bajo cualquiera de los identificadores del usuario
     const allIds = [...ids, ...[target.id, target.lid, target.phoneNumber, target.jid].filter(Boolean).map(G.normJid)]
     let entryKey = allIds.find(k => chat.warns[k]) || key
     const entry = chat.warns[entryKey] || { count: 0, motivos: [] }
