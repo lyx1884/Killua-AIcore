@@ -4,3 +4,5 @@ Sessions/
 Sockets-Sessions/
 temp/
 restart.json
+.env
+.env.local
