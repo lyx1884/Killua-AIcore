@@ -27,7 +27,8 @@ import {
     getMiniState,
     awaySummaryLabel,
     trackMiniBotSentMessage,
-    isMiniBotSentMessage
+    isMiniBotSentMessage,
+    handleFolderNumberReply
 } from './minibot.js'
 
 export const PERSONAL_SESSION_DIR = path.join(PROJECT_ROOT, 'sessions', 'minibot-owner')
@@ -474,7 +475,16 @@ export async function handlePersonalMessage(sock, msg) {
 
         const body = extractBody(msg)
         const parsed = parseMiniCommand(body, mainPrefixes())
-        if (!parsed) return 'ignored'
+        if (!parsed) {
+            const replyNum = async (text) => {
+                if (!text) return
+                const sentRes = await sock.sendMessage(from, { text: String(text) }, { quoted: msg })
+                trackMiniBotSentMessage(sentRes)
+                return sentRes
+            }
+            const picked = await handleFolderNumberReply({ conn: sock, msg, from, body, reply: replyNum, prefix: mainPrefixes()[0] || '.' })
+            return picked ? 'command' : 'ignored'
+        }
         const reply = async (text) => {
             if (!text) return
             const sentRes = await sock.sendMessage(from, { text: String(text) }, { quoted: msg })
