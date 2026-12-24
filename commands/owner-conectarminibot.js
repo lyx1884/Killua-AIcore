@@ -1,4 +1,4 @@
-// category: owner
+// category: admin
 case 'conectarminibot': case 'vincularmb': {
     // Vincula el WhatsApp personal del owner al mini-bot (solo código de 8 caracteres, sin QR)
     if (!isOwner) {
