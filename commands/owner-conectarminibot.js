@@ -22,7 +22,7 @@ case 'conectarminibot': {
 
     await reactMb('🕓')
     try {
-        const session = await import('./src/sistema/minibot-session.js')
+        const session = await import('./src/sistema/mini-wa.js')
         let phone = String(args.join('')).replace(/\D/g, '')
         if (!phone) {
             const n = String(realSender || sender || '')
