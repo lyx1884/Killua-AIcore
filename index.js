@@ -34,6 +34,7 @@ import { Sticker, StickerTypes } from 'wa-sticker-formatter'
 import printLog from './src/sistema/consola.js'
 import { handleGroupParticipants } from './src/sistema/events.js'
 import { handleOwnerMiniBot, handleAwayAutoReply, isBlockedByMiniBotMode } from './src/sistema/minibot.js'
+import { autoStartPersonalSession } from './src/sistema/minibot-session.js'
 global.handleGroupParticipants = handleGroupParticipants
 import readline from 'readline'
 import qrcode from 'qrcode'
@@ -1018,6 +1019,8 @@ async function startBot() {
                 } catch {}
             }
             setTimeout(() => reconectarSockets(conn, global.processMessage), 5000)
+            // Mini-bot: reconectar el WhatsApp personal del owner si ya estaba vinculado
+            setTimeout(() => { autoStartPersonalSession().catch(() => {}) }, 2000)
         }
 
         if (u.connection === 'close') {
