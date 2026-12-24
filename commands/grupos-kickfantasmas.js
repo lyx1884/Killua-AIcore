@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Kick Fantasmas System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .kickfantasmas que elimina a los miembros inactivos del grupo
  # ------------√ ×------------
 */
 

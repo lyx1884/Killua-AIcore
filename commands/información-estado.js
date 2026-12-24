@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Estado System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .estado con el estado del bot y del servidor
  # ------------√ ×------------
 */
 

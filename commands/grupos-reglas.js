@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Reglas System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comandos .reglas y .setreglas para ver y cambiar las reglas del grupo
  # ------------√ ×------------
 */
 

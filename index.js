@@ -1,3 +1,11 @@
+/*
+ # ------------√ ×------------
+    # Core System
+    # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Núcleo principal, carga de comandos, sesiones y eventos de Killua-AIcore
+ # ------------√ ×------------
+*/
+
 // index pedorro
 process.env.TMPDIR = './temp'
 

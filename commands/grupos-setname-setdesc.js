@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Set Name / Set Desc System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comandos .setname y .setdesc para cambiar el nombre y la descripción del grupo
  # ------------√ ×------------
 */
 

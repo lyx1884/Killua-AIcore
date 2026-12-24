@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Conectar Mini-Bot System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .conectarminibot para vincular el WhatsApp personal del owner al mini-bot
  # ------------√ ×------------
 */
 

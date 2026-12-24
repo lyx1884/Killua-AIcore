@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Fantasmas System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .fantasmas que muestra los miembros inactivos del grupo
  # ------------√ ×------------
 */
 

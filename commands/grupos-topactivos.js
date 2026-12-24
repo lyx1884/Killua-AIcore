@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Top Activos System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .topactivos con el ranking de miembros más activos del grupo
  # ------------√ ×------------
 */
 

@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Group Tools System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Utilidades compartidas por los comandos de la categoría grupos
  # ------------√ ×------------
 */
 

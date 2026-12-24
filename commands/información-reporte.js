@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Reportes System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comandos .reporte, .reportechk y .reportes para reportar comandos al staff
  # ------------√ ×------------
 */
 

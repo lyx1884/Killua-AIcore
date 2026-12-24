@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Link Grupo System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comandos .linkgrupo y .revoke para obtener o restablecer el enlace del grupo
  # ------------√ ×------------
 */
 

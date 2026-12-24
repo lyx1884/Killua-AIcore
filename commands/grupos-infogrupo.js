@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Info Grupo System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .infogrupo con la información del grupo
  # ------------√ ×------------
 */
 

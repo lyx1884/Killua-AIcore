@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Admins System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .admins que muestra la lista de administradores del grupo
  # ------------√ ×------------
 */
 

@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Info Cards System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Tarjetas decoradas y envío con el canal para reportes, estado y sugerencias
  # ------------√ ×------------
 */
 
