@@ -549,60 +549,80 @@ async function checkUpdates(reply) {
 // ------------------------------------------------------------
 // Menú
 // ------------------------------------------------------------
+// Decoración igual a la del menú oficial (src/sistema/menu.js)
+const MINI_MENU_SECTIONS = [
+    ['𝐏𝐀𝐍𝐄𝐋 / 𝐄𝐒𝐓𝐀𝐃𝐎', '> *_✐Estado, estadísticas y comandos del mini-bot._*', [
+        ['mb', 'Este menú ({p}minibot / {p}panel)'],
+        ['mb estado', 'Estado y salud del bot'],
+        ['mb stats', 'Estadísticas del bot'],
+        ['mb metricas', 'Métricas reales del servidor'],
+        ['mb comandos', 'Comandos del bot principal']
+    ]],
+    ['𝐂𝐎𝐍𝐓𝐑𝐎𝐋 𝐃𝐄𝐋 𝐁𝐎𝐓', '> *_✐Pausa y modo público/privado del bot principal._*', [
+        ['mb pausar', 'Pausa el bot (solo owner)'],
+        ['mb reanudar', 'Reanuda el bot'],
+        ['mb privado', 'Modo privado (solo owner)'],
+        ['mb publico', 'Modo público'],
+        ['mb modo', 'Ver modo actual']
+    ]],
+    ['𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄', '> *_✐Auto-respuesta a privados en tu WhatsApp personal._*', [
+        ['mb ausente on/off', 'Activar o desactivar la auto-respuesta'],
+        ['mb ausente msg <texto>', 'Cambiar el mensaje de ausencia'],
+        ['mb ausente', 'Ver estado y mensaje']
+    ]],
+    ['𝐒𝐔𝐁𝐁𝐎𝐓𝐒 & 𝐆𝐑𝐔𝐏𝐎𝐒', '> *_✐Control remoto de subbots y grupos._*', [
+        ['mb subbots', 'Lista de subbots'],
+        ['mb subbots off <nº|todos>', 'Desconectar subbot(s)'],
+        ['mb grupos', 'Lista de grupos'],
+        ['mb grupo <nº> welcome on/off', 'Activar o desactivar bienvenida'],
+        ['mb grupo <nº> bye on/off', 'Activar o desactivar despedida'],
+        ['mb grupo <nº> primary on/off', 'Bot primario del grupo'],
+        ['mb aviso <nº> <texto>', 'Enviar aviso a un grupo']
+    ]],
+    ['𝐒𝐈𝐒𝐓𝐄𝐌𝐀 & 𝐂𝐀𝐑𝐏𝐄𝐓𝐀𝐒', '> *_✐Archivos, reinicio, apagado y actualización._*', [
+        ['mb carpetas [ruta]', 'Explorar carpetas del bot'],
+        ['mb reiniciar', 'Reiniciar bot principal'],
+        ['mb apagar confirmar', 'Apagar bot principal'],
+        ['mb actualizaciones', 'Buscar actualizaciones'],
+        ['mb actualizar', 'Actualizar (git pull)']
+    ]],
+    ['𝐒𝐄𝐒𝐈𝐎𝐍 𝐏𝐄𝐑𝐒𝐎𝐍𝐀𝐋', '> *_✐Sesión dedicada de tu WhatsApp personal._*', [
+        ['mb conectar [número]', 'Vincular tu WhatsApp personal (código)'],
+        ['mb sesion', 'Estado de tu WhatsApp personal'],
+        ['mb desconectar', 'Desvincular tu WhatsApp personal']
+    ]]
+]
+
 export function miniMenuText(p) {
     const s = getMiniState()
-    return [
-        '˚.⋆ֹ　 ꒰  `𝐌𝐈𝐍𝐈-𝐁𝐎𝐓 𝐃𝐄𝐋 𝐎𝐖𝐍𝐄𝐑` ꒱',
-        '> _Panel privado: solo responde a tu número personal en chat privado._',
-        '',
-        '*📊 Estado y estadísticas*',
-        '┃ ✐ ' + p + 'mb estado » Estado/salud del bot',
-        '┃ ✐ ' + p + 'mb stats » Estadísticas del bot',
-        '┃ ✐ ' + p + 'mb metricas » Métricas reales del servidor',
-        '',
-        '*📋 Comandos*',
-        '┃ ✐ ' + p + 'mb » Este menú (' + p + 'minibot / ' + p + 'panel)',
-        '┃ ✐ ' + p + 'mb comandos » Comandos del bot principal',
-        '',
-        '*⚙️ Control del bot principal*',
-        '┃ ✐ ' + p + 'mb pausar » Pausa el bot (solo owner)',
-        '┃ ✐ ' + p + 'mb reanudar » Reanuda el bot',
-        '┃ ✐ ' + p + 'mb privado » Modo privado (solo owner)',
-        '┃ ✐ ' + p + 'mb publico » Modo público',
-        '',
-        '*🌙 Modo ausente*',
-        '┃ ✐ ' + p + 'mb ausente on/off » Auto-respuesta en privados',
-        '┃ ✐ ' + p + 'mb ausente msg <texto> » Cambiar mensaje',
-        '┃ ✐ ' + p + 'mb ausente » Ver estado',
-        '',
-        '*🤖 Subbots*',
-        '┃ ✐ ' + p + 'mb subbots » Lista de subbots',
-        '┃ ✐ ' + p + 'mb subbots off <nº|todos> » Desconectar subbot(s)',
-        '',
-        '*👥 Grupos*',
-        '┃ ✐ ' + p + 'mb grupos » Lista de grupos',
-        '┃ ✐ ' + p + 'mb grupo <nº> welcome on/off',
-        '┃ ✐ ' + p + 'mb grupo <nº> bye on/off',
-        '┃ ✐ ' + p + 'mb grupo <nº> primary on/off',
-        '┃ ✐ ' + p + 'mb aviso <nº> <texto> » Enviar aviso al grupo',
-        '',
-        '*📁 Archivos*',
-        '┃ ✐ ' + p + 'mb carpetas [ruta] » Explorar carpetas del bot',
-        '',
-        '*📱 WhatsApp personal*',
-        '┃ ✐ ' + p + 'mb conectar [número] » Vincular tu WhatsApp personal (código)',
-        '┃ ✐ ' + p + 'mb sesion » Estado de tu WhatsApp personal',
-        '┃ ✐ ' + p + 'mb desconectar » Desvincular tu WhatsApp personal',
-        '',
-        '*🔧 Sistema*',
-        '┃ ✐ ' + p + 'mb reiniciar » Reiniciar bot principal',
-        '┃ ✐ ' + p + 'mb apagar confirmar » Apagar bot principal',
-        '┃ ✐ ' + p + 'mb actualizaciones » Buscar actualizaciones',
-        '┃ ✐ ' + p + 'mb actualizar » Actualizar (git pull)',
-        '',
-        '*Estado actual:* ' + modeLabel(s),
-        '*Ausente:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado')
-    ].join('\n')
+    const dev = global.dev || 'Dev'
+    const uptime = fmtDuration(process.uptime() * 1000)
+    const hora = new Date().toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit' })
+
+    const titulo = '👋🏻 *Hola Owner* *Soy el 𝗠𝗶𝗻𝗶-𝗕𝗼𝘁 de 𝗞𝗶𝗹𝗹𝘂𝗮-AI*\n\n'
+
+    const encabezado = [
+        '*┏━━━━❏*',
+        '┃ *Tipo* » `Mini-Bot Owner`',
+        '┃ *Prefijo* » `' + p + '`',
+        '┃ *Creador* » `' + dev + '`',
+        '┃ *Modo* » `' + modeLabel(s).replace(/[^\p{L} ()]/gu, '').trim() + '`',
+        '┃ *Ausente* » `' + (s.away.enabled ? 'Activado' : 'Desactivado') + '`',
+        '┃ *Upt* » `' + uptime + '`',
+        '┃ *Hora* » `' + hora + '`',
+        '*┗━━━━❏*'
+    ].join('\n') + '\n\n'
+
+    const secciones = MINI_MENU_SECTIONS.map(([nombre, desc, items]) => {
+        const lineas = [desc]
+        for (const [cmd, d] of items) {
+            lineas.push('*ര* `' + p + cmd.replace(/\{p\}/g, p) + '` » *' + d.replace(/\{p\}/g, p) + '*')
+        }
+        return '˚.⋆ֹ　 ꒰  ' + nombre + ' ꒱\n' + lineas.join('\n') + '\n\n'
+    }).join('')
+
+    const pie = '> *Echo Por :* ' + dev
+    return titulo + encabezado + secciones + pie
 }
 
 // ------------------------------------------------------------
