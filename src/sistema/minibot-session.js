@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Mini-Bot Session System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Sesión propia del WhatsApp personal del owner para el mini-bot, vinculada por código
  # ------------√ ×------------
 */
 

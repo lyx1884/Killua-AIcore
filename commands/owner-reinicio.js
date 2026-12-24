@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Reinicio System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .reinicio para reiniciar el bot
  # ------------√ ×------------
 */
 

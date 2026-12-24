@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Sugerencias System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .sugerencia para enviar sugerencias al staff
  # ------------√ ×------------
 */
 

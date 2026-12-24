@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Mini-Bot System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Panel privado .mb del owner: avisos a grupos, modo ausente con IA, subbots, archivos y control del bot
  # ------------√ ×------------
 */
 

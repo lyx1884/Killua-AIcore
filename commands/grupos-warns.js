@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Warns System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comandos .warn, .unwarn y .warns para advertir miembros y ver advertencias
  # ------------√ ×------------
 */
 

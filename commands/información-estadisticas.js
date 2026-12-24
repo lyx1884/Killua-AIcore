@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Estadisticas System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Comando .estadisticas con las estadísticas generales del bot
  # ------------√ ×------------
 */
 

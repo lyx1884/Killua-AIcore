@@ -2,6 +2,7 @@
  # ------------√ ×------------
     # Group Activity System
     # Creador: lyx1884 Solo Para Killua-Wa
+    # Detalle: Registro de actividad por grupo para .fantasmas, .topactivos y .kickfantasmas
  # ------------√ ×------------
 */
 
