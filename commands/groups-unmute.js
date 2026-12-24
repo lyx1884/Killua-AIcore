@@ -1,4 +1,4 @@
-// category: grupo
+// category: grupos
 case 'unmute': {
     const desc = 'ǫᴜɪᴛᴀʀ sɪʟᴇɴᴄɪᴏ'
 

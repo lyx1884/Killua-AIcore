@@ -296,7 +296,17 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
         'general': '> *_✐Comandos generales._*'
     };
 
+    // Une categorías equivalentes (p. ej. 'grupo' y 'grupos') para que una no sobrescriba a la otra
+    const mergedCommands = {}
     for (const [cat, commands] of Object.entries(allCommands)) {
+        const key = categoriasMap[cat] || cat
+        if (!mergedCommands[key]) mergedCommands[key] = []
+        for (const c of commands) {
+            if (!mergedCommands[key].some(x => x.name === c.name)) mergedCommands[key].push(c)
+        }
+    }
+
+    for (const [cat, commands] of Object.entries(mergedCommands)) {
         const catMapeada = categoriasMap[cat] || cat;
         const titulo = titulosCategorias[catMapeada] || catMapeada.toUpperCase();
         const emoji = emojisCategorias[catMapeada] || '';

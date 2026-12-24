@@ -21,6 +21,7 @@ import chalk from 'chalk'
 import { Boom } from '@hapi/boom'
 import fs, { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, watch, rmSync } from 'fs'
 import { menuContent } from './src/sistema/menu.js'
+import { recordGroupActivity } from './src/sistema/group-activity.js'
 import { getMenuVideo } from './MediaCore/media-menu.js'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -657,6 +658,16 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
 
         const type = Object.keys(msg.message).find(v => v !== 'messageContextInfo' && v !== 'senderKeyDistributionMessage')
         if (!type) return
+
+        // Actividad por grupo (.fantasmas / .topactivos): cuenta mensajes reales de miembros, no del bot
+        if (isGroup && !msg.key.fromMe && !['protocolMessage', 'reactionMessage', 'pollUpdateMessage', 'encReactionMessage'].includes(type)) {
+            try {
+                const botIds = await getBotIdentifiers(conn)
+                if (![...senderIds].some(id => botIds.has(id))) {
+                    recordGroupActivity(from, [sender, altSender, realSender, ...senderIds])
+                }
+            } catch {}
+        }
 
         let body = (type === 'conversation') ? msg.message.conversation :
                    (type === 'extendedTextMessage') ? msg.message.extendedTextMessage.text :

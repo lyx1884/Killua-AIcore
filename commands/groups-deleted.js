@@ -1,4 +1,4 @@
-// category: grupo
+// category: grupos
 
 case 'del': {
     const desc = 'ʙᴏʀʀᴀʀ ᴍᴇɴsᴀᴊᴇ'
