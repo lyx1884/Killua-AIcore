@@ -170,6 +170,8 @@ async function createSocket(gen) {
         handleConnectionUpdate(sock, gen, u).catch(e => console.error('[ MINI-BOT PERSONAL ]', e?.message))
     })
 
+    try { global.attachViewOnceCapture?.(sock) } catch {}
+
     sock.ev.on('messages.upsert', (m) => {
         handlePersonalUpsert(sock, m).catch(e => console.error('[ MINI-BOT PERSONAL ] mensaje:', e?.message))
     })
