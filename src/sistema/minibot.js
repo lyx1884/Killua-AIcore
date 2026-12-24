@@ -521,13 +521,14 @@ export async function serverMetricsText() {
 // ------------------------------------------------------------
 // Reinicio / apagado / actualización
 // ------------------------------------------------------------
+const defaultFetch = (...args) => fetch(...args)
 const runtime = {
     restart: () => process.exit(0),
     shutdown: () => process.exit(0),
     restartDelay: 1500,
     shutdownDelay: 1500,
     broadcastDelay: 350,
-    fetch: (...args) => fetch(...args),
+    fetch: defaultFetch,
     aiTimeoutMs: 25000,
     aiCooldownMs: AWAY_AI_COOLDOWN_MS,
     awayCooldownMs: AWAY_COOLDOWN_MS
@@ -1334,8 +1335,12 @@ export async function handleAwayAutoReply({ conn, msg, from, isGroup }) {
 // ------------------------------------------------------------
 // Respuestas IA para modo ausente (xAI Grok -> Gemini -> fijo)
 // ------------------------------------------------------------
-const awayChatHistory = new Map() // chatKey -> [{ role, content }]
+const awayInFlight = new Set()
+const awayStaticSent = new Map()
+const awayChatHistory = new Map() // chatKey -> { at, msgs: [{ role, content }] }
 const MAX_AWAY_HISTORY_MSGS = 8
+export const AWAY_HISTORY_TTL_MS = 30 * 60 * 1000 // el contexto expira tras 30 min sin actividad
+export const AWAY_STATIC_COOLDOWN_MS = 8 * 60 * 1000 // si se usó el mensaje fijo, no repetirlo antes de 8 min
 
 export function resetAwayHistory() {
     awayChatHistory.clear()
@@ -1397,7 +1402,55 @@ async function callXaiResponses({ apiKey, model, systemPrompt, history, userText
     return text
 }
 
-async function callGeminiFallback({ systemPrompt, history, userText }) {
+function asText(v) {
+    return typeof v === 'string' ? v.trim() : ''
+}
+
+export function extractGeminiText(data) {
+    if (typeof data === 'string') {
+        const t = data.trim()
+        if (!t) return ''
+        try { return extractGeminiText(JSON.parse(t)) } catch { return t.startsWith('<') ? '' : t }
+    }
+    if (!data || typeof data !== 'object') return ''
+    const r = data.result
+    const candidates = [
+        r?.response, r?.message, r?.text, r?.answer, r?.content,
+        typeof r === 'string' ? r : '',
+        data.response, data.message, data.answer, data.text, data.content,
+        data.data?.response, data.data?.result, data.data?.message,
+        data.choices?.[0]?.message?.content
+    ]
+    for (const c of candidates) {
+        const t = asText(c)
+        if (t) return t
+    }
+    return ''
+}
+
+export function extractChatGptText(data) {
+    if (typeof data === 'string') {
+        const t = data.trim()
+        if (!t || t.startsWith('<')) return ''
+        try { return extractChatGptText(JSON.parse(t)) } catch { return t }
+    }
+    if (!data || typeof data !== 'object') return ''
+    if (data.status === false) return ''
+    const r = data.result
+    const candidates = [
+        typeof r === 'string' ? r : '',
+        r?.response, r?.message, r?.text, r?.answer,
+        data.response, data.message, data.answer,
+        data.choices?.[0]?.message?.content
+    ]
+    for (const c of candidates) {
+        const t = asText(c)
+        if (t) return t
+    }
+    return ''
+}
+
+function buildAwayPromptLines({ systemPrompt, history, userText }) {
     const lines = [
         'Instrucciones: ' + systemPrompt,
         'Responde solo con el mensaje para enviar por WhatsApp, sin prefijos ni explicaciones.'
@@ -1409,21 +1462,73 @@ async function callGeminiFallback({ systemPrompt, history, userText }) {
         }
     }
     lines.push('Mensaje nuevo: ' + userText)
-    const url = 'https://api.stephany.shop/ai/gemini?q=' + encodeURIComponent(lines.join('\n'))
-    const data = await fetchJsonWithTimeout(url, { method: 'GET' })
-    const text = (data?.status && typeof data?.result?.response === 'string')
-        ? data.result.response.trim()
-        : (typeof data?.result === 'string' ? data.result.trim() : '')
-    if (!text) throw new Error('Respuesta vacía de Gemini')
+    return lines
+}
+
+// Descarga JSON con fetch y, si fetch falla (red/timeout/parseo), reintenta con axios (el mismo cliente que usa .ia)
+async function getJsonWithFallbackTransport(url) {
+    try {
+        return await fetchJsonWithTimeout(url, { method: 'GET', headers: { 'Accept': 'application/json' } })
+    } catch (e1) {
+        // Si las pruebas inyectan otro fetch, no salir a la red real con axios
+        if (runtime.fetch !== defaultFetch) throw e1
+        try {
+            const { default: axios } = await import('axios')
+            const timeout = Number.isFinite(runtime.aiTimeoutMs) ? runtime.aiTimeoutMs : 25000
+            const { data } = await axios.get(url, { timeout, headers: { 'Accept': 'application/json' } })
+            return data
+        } catch (e2) {
+            throw new Error((e1?.message || e1) + ' / axios: ' + (e2?.message || e2))
+        }
+    }
+}
+
+const sleepMs = (ms) => new Promise(r => setTimeout(r, ms))
+
+async function callGeminiFallback({ systemPrompt, history, userText }) {
+    const url = 'https://api.stephany.shop/ai/gemini?q=' + encodeURIComponent(buildAwayPromptLines({ systemPrompt, history, userText }).join('\n'))
+    let lastErr = null
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            const data = await getJsonWithFallbackTransport(url)
+            const text = extractGeminiText(data)
+            if (text) return text
+            lastErr = new Error('Respuesta vacía o con formato desconocido de Gemini')
+        } catch (e) {
+            lastErr = e
+        }
+        if (attempt < 2) await sleepMs(Number.isFinite(runtime.aiRetryDelayMs) ? runtime.aiRetryDelayMs : 800)
+    }
+    throw lastErr || new Error('Gemini falló')
+}
+
+// Respaldo adicional: endpoint ChatGPT que ya usa el bot oficial (.gpt)
+async function callChatGptFallback({ systemPrompt, history, userText }) {
+    const key = String(global.apikey || 'KeyCore')
+    const prompt = buildAwayPromptLines({ systemPrompt, history, userText }).join('\n')
+    const url = 'https://api.brayanofc.shop/ai/chatgpt?text=' + encodeURIComponent(prompt) + '&key=' + encodeURIComponent(key)
+    const data = await getJsonWithFallbackTransport(url)
+    const text = extractChatGptText(data)
+    if (!text) throw new Error('Respuesta vacía de ChatGPT')
     return text
 }
 
+function getAwayHistory(chatKey) {
+    const entry = awayChatHistory.get(chatKey)
+    if (!entry) return []
+    if (Date.now() - entry.at > AWAY_HISTORY_TTL_MS) {
+        awayChatHistory.delete(chatKey)
+        return []
+    }
+    return entry.msgs
+}
+
 function pushAwayHistory(chatKey, userText, assistantText) {
-    const list = awayChatHistory.get(chatKey) || []
+    const list = getAwayHistory(chatKey).slice()
     list.push({ role: 'user', content: userText })
     list.push({ role: 'assistant', content: assistantText })
     while (list.length > MAX_AWAY_HISTORY_MSGS) list.shift()
-    awayChatHistory.set(chatKey, list)
+    awayChatHistory.set(chatKey, { at: Date.now(), msgs: list })
     if (awayChatHistory.size > 500) {
         const first = awayChatHistory.keys().next().value
         if (first) awayChatHistory.delete(first)
@@ -1439,7 +1544,7 @@ export async function generateAwayReply({ s = getMiniState(), chatKey, userText,
     const contextualUser = isGroup
         ? '[Grupo - ' + who + ' mencionó o respondió a Leo]: ' + cleanText
         : '[Chat privado de ' + who + ']: ' + cleanText
-    const history = (awayChatHistory.get(chatKey) || []).slice(-MAX_AWAY_HISTORY_MSGS)
+    const history = getAwayHistory(chatKey).slice(-MAX_AWAY_HISTORY_MSGS)
 
     const apiKey = getXaiApiKey()
     if (apiKey) {
@@ -1457,7 +1562,15 @@ export async function generateAwayReply({ s = getMiniState(), chatKey, userText,
         pushAwayHistory(chatKey, contextualUser, text)
         return { text, provider: 'gemini' }
     } catch (e) {
-        console.error('[ MINI-BOT AUSENTE ] Gemini falló, usando mensaje fijo:', e?.message || e)
+        console.error('[ MINI-BOT AUSENTE ] Gemini falló, probando ChatGPT:', e?.message || e)
+    }
+
+    try {
+        const text = await callChatGptFallback({ systemPrompt, history, userText: contextualUser })
+        pushAwayHistory(chatKey, contextualUser, text)
+        return { text, provider: 'chatgpt' }
+    } catch (e) {
+        console.error('[ MINI-BOT AUSENTE ] ChatGPT falló, usando mensaje fijo:', e?.message || e)
     }
 
     return { text: s.away.message, provider: 'fixed' }
@@ -1523,27 +1636,43 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
 
         const senderKey = [...senderIds].find(id => id.endsWith('@s.whatsapp.net')) || [...senderIds][0] || (isGroup ? (key.participant || from) : from)
         const cooldownKey = isGroup ? (from + ':' + senderKey) : senderKey
-        const cooldownMs = s.away.aiEnabled
-            ? (Number.isFinite(runtime.aiCooldownMs) ? runtime.aiCooldownMs : AWAY_AI_COOLDOWN_MS)
-            : (Number.isFinite(runtime.awayCooldownMs) ? runtime.awayCooldownMs : AWAY_COOLDOWN_MS)
+        const aiShortMs = Number.isFinite(runtime.aiCooldownMs) ? runtime.aiCooldownMs : AWAY_AI_COOLDOWN_MS
+        const fixedMs = Number.isFinite(runtime.awayCooldownMs) ? runtime.awayCooldownMs : AWAY_COOLDOWN_MS
+        const staticMs = Number.isFinite(runtime.staticCooldownMs) ? runtime.staticCooldownMs : AWAY_STATIC_COOLDOWN_MS
         const now = Date.now()
         const last = awayCooldown.get(cooldownKey) || 0
-        if (now - last < cooldownMs) return false
+        // IA activa: intervalo corto anti-spam; IA apagada: cooldown largo del mensaje fijo
+        if (now - last < (s.away.aiEnabled ? aiShortMs : fixedMs)) return false
+        // Evitar respuestas simultáneas/duplicadas mientras la IA está generando
+        if (awayInFlight.has(cooldownKey)) return false
+        awayInFlight.add(cooldownKey)
         awayCooldown.set(cooldownKey, now)
         if (awayCooldown.size > 5000) {
             for (const [k, t] of awayCooldown) if (now - t > AWAY_COOLDOWN_MS) awayCooldown.delete(k)
         }
 
-        const { text: replyText } = await generateAwayReply({
-            s,
-            chatKey: cooldownKey,
-            userText: body,
-            senderName: msg?.pushName || '',
-            isGroup
-        })
-        const sentRes = await conn.sendMessage(from, { text: replyText }, { quoted: msg })
-        trackMiniBotSentMessage(sentRes)
-        return true
+        try {
+            const { text: replyText, provider } = await generateAwayReply({
+                s,
+                chatKey: cooldownKey,
+                userText: body,
+                senderName: msg?.pushName || '',
+                isGroup
+            })
+            if (provider === 'fixed' && s.away.aiEnabled) {
+                // Todas las IA fallaron: no repetir el mismo mensaje fijo durante varios minutos
+                const lastStatic = awayStaticSent.get(cooldownKey) || 0
+                if (Date.now() - lastStatic < staticMs) return false
+                awayStaticSent.set(cooldownKey, Date.now())
+            }
+            const sentRes = await conn.sendMessage(from, { text: replyText }, { quoted: msg })
+            trackMiniBotSentMessage(sentRes)
+            // El intervalo corto cuenta desde que se envió la respuesta
+            awayCooldown.set(cooldownKey, Date.now())
+            return true
+        } finally {
+            awayInFlight.delete(cooldownKey)
+        }
     } catch (e) {
         console.error('Error en auto-respuesta de ausencia (personal):', e)
         return false
