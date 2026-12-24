@@ -1,5 +1,5 @@
 // category: admin
-case 'autoadmin': case 'autoadm': {
+case 'autoadmin': {
     const desc = 'ᴀᴜᴛᴏ ᴀᴅᴍɪɴ'
 
     if (!isGroup) {

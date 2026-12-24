@@ -1,5 +1,5 @@
 // category: grupos
-case 'close': case 'cerrar': {
+case 'cerrar': {
     const desc = 'ᴄᴇʀʀᴀʀ ɢʀᴜᴘᴏ'
 
     if (!isGroup) return reply('*Este comando solo funciona en* `Grupos`')

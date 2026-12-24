@@ -1,5 +1,5 @@
 // category: admin
-case 'reinicio': case 'restart': case 'reiniciar': {
+case 'reinicio': {
     const desc = 'ʀᴇɪɴɪᴄɪᴀʀ ʙᴏᴛ'
 
     if (!isOwner) {

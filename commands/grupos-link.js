@@ -1,6 +1,6 @@
 // category: grupos
-case 'linkgrupo': case 'invite': {
-    const descMap = { linkgrupo: 'ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ', invite: 'ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ', revoke: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ', resetlink: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ' };
+case 'linkgrupo': {
+    const descMap = { linkgrupo: 'ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ', revoke: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ' };
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
     const G = await import('./src/sistema/group-tools.js')
     const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender, altSender)
@@ -27,8 +27,8 @@ case 'linkgrupo': case 'invite': {
     break
 }
 
-case 'revoke': case 'resetlink': {
-    const descMap = { revoke: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ', resetlink: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ' };
+case 'revoke': {
+    const descMap = { revoke: 'ʀᴇɪɴɪᴄɪᴀʀ ʟɪɴᴋ ᴅᴇʟ ɢʀᴜᴘᴏ' };
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
     const G = await import('./src/sistema/group-tools.js')
     const { isUserAdmin, isBotAdmin } = await checkAdmin(conn, from, sender, altSender)

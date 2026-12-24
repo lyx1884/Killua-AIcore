@@ -1,5 +1,5 @@
 // category: grupos
-case 'tagall': case 'todos': {
+case 'tagall': {
     const desc = 'ᴛᴀɢ ᴀ ᴛᴏᴅᴏs'
     
     if (!isGroup) return reply('*Este comando solo funciona en* \`grupos\`')

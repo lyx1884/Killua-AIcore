@@ -1,6 +1,6 @@
 // category: grupos
-case 'admins': case 'staff': {
-    const descMap = { admins: 'ᴠᴇʀ ᴀᴅᴍɪɴs ᴅᴇʟ ɢʀᴜᴘᴏ', staff: 'ᴠᴇʀ ᴀᴅᴍɪɴs ᴅᴇʟ ɢʀᴜᴘᴏ' };
+case 'admins': {
+    const descMap = { admins: 'ᴠᴇʀ ᴀᴅᴍɪɴs ᴅᴇʟ ɢʀᴜᴘᴏ' };
     if (!isGroup) return reply('*Este comando solo funciona en* `grupos`')
     const G = await import('./src/sistema/group-tools.js')
     await G.react(conn, from, msg, '🕓')
