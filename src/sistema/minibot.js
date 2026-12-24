@@ -302,7 +302,7 @@ export function parseMiniCommand(body, prefixes) {
     const parts = rest.split(/\s+/)
     const head = parts.shift().toLowerCase()
     if (!MENU_COMMANDS.has(head)) return null
-    const sub = (parts.shift() || '').toLowerCase()
+    const sub = (parts.shift() || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     return { prefix: p, head, sub, args: parts, text: parts.join(' '), body }
 }
 
@@ -796,7 +796,24 @@ async function doUpdate(reply, from) {
         const hash = await git(['rev-parse', '--short', 'HEAD'])
         let title = ''
         try { title = await git(['log', '-1', '--pretty=%s']) } catch {}
-        return reply('*┏━━━━❏*\n┃ ✅ *𝐀𝐂𝐓𝐔𝐀𝐋𝐈𝐙𝐀𝐂𝐈Ó𝐍*\n*┗━━━━❏*\n\n*ര* *Commit actual:* `' + hash + '`\n*ര* *Último cambio:* ' + (title || 'sin título') + '\n\n> *El bot ya está actualizado.*')
+        let recent = ''
+        try { recent = await git(['-c', 'core.quotepath=false', 'log', '-n', '8', '--date=format:%d/%m/%Y %H:%M', '--pretty=format:%h|%s|%cd|%p']) } catch {}
+        const recentLines = recent ? recent.split(/\r?\n/).filter(l => l && l.split('|').pop().trim().split(/\s+/).filter(Boolean).length < 2).slice(0, 5).map((l, n) => {
+            const parts = l.split('|')
+            return '*[' + (n + 1) + ']* `' + (parts[0] || '') + '` *' + (parts.slice(1, -2).join('|') || 'sin título') + '*\n     ┃ 🕒 ' + (parts[parts.length - 2] || '')
+        }) : []
+        let latestFiles = ''
+        try { latestFiles = await git(['-c', 'core.quotepath=false', 'show', '--name-status', '--pretty=format:', 'HEAD']) } catch {}
+        const labels = { A: 'Agregado', M: 'Editado', D: 'Eliminado', R: 'Renombrado', C: 'Copiado' }
+        const fileLines = (latestFiles ? latestFiles.split(/\r?\n/).filter(Boolean) : []).slice(0, 20).map(l => {
+            const parts = l.split('\t')
+            const k = (parts[0] || 'M')[0]
+            const f = parts.slice(1).join(' -> ')
+            return '*ര* [' + (labels[k] || 'Modificado') + '] ' + f
+        })
+        return reply('*┏━━━━❏*\n┃ ✅ *𝐀𝐂𝐓𝐔𝐀𝐋𝐈𝐙𝐀𝐂𝐈Ó𝐍*\n*┗━━━━❏*\n\n*ര* *Commit actual:* `' + hash + '`\n*ര* *Último cambio:* ' + (title || 'sin título') + '\n\n> *El bot ya está actualizado.*' +
+            (recentLines.length ? '\n\n˚.⋆ֹ　 ꒰  `𝐔𝐋𝐓𝐈𝐌𝐎𝐒 𝐂𝐀𝐌𝐁𝐈𝐎𝐒` ꒱\n' + recentLines.join('\n') : '') +
+            (fileLines.length ? '\n\n˚.⋆ֹ　 ꒰  `𝐀𝐑𝐂𝐇𝐈𝐕𝐎𝐒 𝐃𝐄𝐋 𝐔𝐋𝐓𝐈𝐌𝐎 𝐂𝐀𝐌𝐁𝐈𝐎` ꒱\n' + fileLines.join('\n') : ''))
     }
     try {
         if (!fs.existsSync(path.join(UPDATE_ROOT, '.git'))) return fail('la carpeta del bot no es un repositorio git (no existe .git)')
@@ -1605,7 +1622,7 @@ async function runMiniCommandCore(ctx, parsed) {
         case 'actualizaciones': case 'buscarupdate':
             return checkUpdates(reply)
 
-        case 'actualizar': case 'update': case 'up':
+        case 'actualizar': case 'actualizacion': case 'update': case 'up':
             return doUpdate(reply, from)
 
         default:
