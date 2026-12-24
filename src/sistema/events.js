@@ -3,6 +3,11 @@ export async function handleGroupParticipants(conn, update) {
         const { id, participants, action } = update
         if (!id || !participants?.length) return
 
+        if (typeof global.isPrimaryBotForGroup === 'function') {
+            const allowed = await global.isPrimaryBotForGroup(conn, id)
+            if (!allowed) return
+        }
+
         const chat = global.db?.data?.chats?.[id] || {}
         if (action === 'add' && !chat.welcome) return
         if (action === 'remove' && !chat.bye) return
