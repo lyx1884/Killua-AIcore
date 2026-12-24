@@ -429,8 +429,16 @@ export function setMiniBotRuntime(opts = {}) {
     Object.assign(runtime, opts)
 }
 
+async function closePersonalQuietly() {
+    try {
+        const mod = await import('./minibot-session.js')
+        await mod.closePersonalSessionForExit()
+    } catch {}
+}
+
 async function doRestart(reply, from) {
     try { if (global.db?.write) await global.db.write() } catch {}
+    await closePersonalQuietly()
     fs.writeFileSync(path.join(PROJECT_ROOT, 'restart.json'), JSON.stringify({ from }))
     await reply('*🔄 Reiniciando El* `Sistema...`\n\n> _Espera unos segundos, te aviso cuando esté en línea._')
     setTimeout(() => runtime.restart(0), runtime.restartDelay)
@@ -438,6 +446,7 @@ async function doRestart(reply, from) {
 
 async function doShutdown(reply) {
     try { if (global.db?.write) await global.db.write() } catch {}
+    await closePersonalQuietly()
     try {
         for (const c of activeSubbots()) {
             try { c.end?.(new Error('Apagado desde mini-bot')) } catch {}
@@ -505,6 +514,7 @@ async function doUpdate(reply, from) {
         const fileList = formatted.length ? formatted.join('\n') : '• Sin detalles de archivos'
         if (needsRestart) {
             try { if (global.db?.write) await global.db.write() } catch {}
+            await closePersonalQuietly()
             fs.writeFileSync(path.join(PROJECT_ROOT, 'restart.json'), JSON.stringify({ from }))
             await reply('❇️ *Actualización realizada*\n\n 📂*Archivos modificados:*\n' + fileList + '\n\n *🔄 Reiniciando El* `Sistema...`')
             setTimeout(() => runtime.restart(0), 1000)
@@ -579,6 +589,11 @@ export function miniMenuText(p) {
         '*📁 Archivos*',
         '┃ ✐ ' + p + 'mb carpetas [ruta] » Explorar carpetas del bot',
         '',
+        '*📱 WhatsApp personal*',
+        '┃ ✐ ' + p + 'mb conectar [número] » Vincular tu WhatsApp personal (código)',
+        '┃ ✐ ' + p + 'mb sesion » Estado de tu WhatsApp personal',
+        '┃ ✐ ' + p + 'mb desconectar » Desvincular tu WhatsApp personal',
+        '',
         '*🔧 Sistema*',
         '┃ ✐ ' + p + 'mb reiniciar » Reiniciar bot principal',
         '┃ ✐ ' + p + 'mb apagar confirmar » Apagar bot principal',
@@ -593,7 +608,32 @@ export function miniMenuText(p) {
 // ------------------------------------------------------------
 // Ejecución de comandos del mini-bot
 // ------------------------------------------------------------
-async function runMiniCommand(ctx, parsed) {
+// Número por defecto para vincular: el del chat privado del owner que envía el comando,
+// o el primer owner numérico de global.owner.
+async function defaultOwnerNumber(conn, ctx) {
+    const candidates = []
+    if (!ctx?.personal && ctx?.from) candidates.push(ctx.from)
+    for (const c of candidates) {
+        const n = normalizeJid(c)
+        if (n.endsWith('@s.whatsapp.net')) return n.split('@')[0].replace(/\D/g, '')
+        if (n.endsWith('@lid')) {
+            try {
+                const pn = normalizeJid(await conn?.signalRepository?.lidMapping?.getPNForLID?.(n))
+                if (pn && pn.endsWith('@s.whatsapp.net')) return pn.split('@')[0].replace(/\D/g, '')
+            } catch {}
+        }
+    }
+    for (const o of getOwnerEntries()) {
+        const n = normalizeJid(o)
+        if (!n.endsWith('@lid')) {
+            const d = n.split('@')[0].replace(/\D/g, '')
+            if (d) return d
+        }
+    }
+    return ''
+}
+
+export async function runMiniCommand(ctx, parsed) {
     const { conn, from, reply, prefix } = ctx
     const s = getMiniState()
     const p = prefix
@@ -786,6 +826,29 @@ async function runMiniCommand(ctx, parsed) {
         case 'carpetas': case 'archivos': case 'ls': case 'explorar':
             return reply(listDirectory(PROJECT_ROOT, args.join(' ')))
 
+        case 'conectar': case 'vincular': {
+            const mod = await import('./minibot-session.js')
+            // Solo vinculación por código de número (sin QR)
+            let phone = String(args.join('')).replace(/\D/g, '')
+            if (!phone) phone = await defaultOwnerNumber(conn, ctx)
+            const res = await mod.startPersonalPairing({ phone, notifyConn: conn, notifyJid: from })
+            if (res.message) return reply(res.message)
+            return reply('🔗 Generando código de vinculación para *' + phone + '*...')
+        }
+
+        case 'sesion': case 'sesión': case 'session': {
+            const mod = await import('./minibot-session.js')
+            return reply(mod.personalSessionStatusText())
+        }
+
+        case 'desconectar': case 'desvincular': {
+            const mod = await import('./minibot-session.js')
+            const had = await mod.disconnectPersonalSession()
+            return reply(had
+                ? '🔌 *WhatsApp personal desvinculado.*\n> Se cerró la sesión y se borró su carpeta; no se reconectará hasta que uses *' + p + 'mb conectar*.'
+                : '⚪ No había ninguna sesión de WhatsApp personal vinculada.')
+        }
+
         case 'reiniciar': case 'reinicio': case 'restart':
             return doRestart(reply, from)
 
@@ -891,6 +954,41 @@ export async function handleAwayAutoReply({ conn, msg, from, isGroup }) {
         return true
     } catch (e) {
         console.error('Error en auto-respuesta de ausencia:', e)
+        return false
+    }
+}
+
+// ------------------------------------------------------------
+// Auto-respuesta de ausencia en el WhatsApp personal del owner
+// (comparte el mismo cooldown por contacto con el bot principal)
+// ------------------------------------------------------------
+export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
+    try {
+        const s = getMiniState()
+        if (!s.away.enabled) return false
+        const key = msg?.key || {}
+        if (!from || from.endsWith('@g.us') || from.endsWith('@broadcast') || from.endsWith('@newsletter')) return false
+        if (key.fromMe) return false
+        const m = msg?.message
+        if (!m) return false
+        if (!Object.keys(m).some(t => !NON_CONTENT_TYPES.has(t))) return false
+
+        const chatIds = await collectIds(conn, [from, key.remoteJidAlt])
+        for (const c of [global.mainConn, ...(global.conns || [])]) {
+            if (!c?.user) continue
+            const ids = await collectIds(c, [...botSelfIds(c)])
+            if (sameIdentity(chatIds, ids)) return false
+        }
+
+        const cooldownKey = [...chatIds].find(id => id.endsWith('@s.whatsapp.net')) || [...chatIds][0] || from
+        const now = Date.now()
+        const last = awayCooldown.get(cooldownKey) || 0
+        if (now - last < AWAY_COOLDOWN_MS) return false
+        awayCooldown.set(cooldownKey, now)
+        await conn.sendMessage(from, { text: s.away.message }, { quoted: msg })
+        return true
+    } catch (e) {
+        console.error('Error en auto-respuesta de ausencia (personal):', e)
         return false
     }
 }
