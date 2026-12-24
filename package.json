@@ -37,5 +37,8 @@
     "yt-search": "^2.10.4"
   },
   "author": "𝕯ᴇᴠɪɪɪ",
-  "license": "ISC"
+  "license": "ISC",
+  "optionalDependencies": {
+    "mini-wa": "github:lyx1884/mini-Wa"
+  }
 }
