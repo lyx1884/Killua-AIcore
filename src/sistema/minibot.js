@@ -423,7 +423,8 @@ const runtime = {
     restart: () => process.exit(0),
     shutdown: () => process.exit(0),
     restartDelay: 1500,
-    shutdownDelay: 1500
+    shutdownDelay: 1500,
+    broadcastDelay: 350
 }
 export function setMiniBotRuntime(opts = {}) {
     Object.assign(runtime, opts)
@@ -577,7 +578,9 @@ const MINI_MENU_SECTIONS = [
         ['mb grupo <nº> welcome on/off', 'Activar o desactivar bienvenida'],
         ['mb grupo <nº> bye on/off', 'Activar o desactivar despedida'],
         ['mb grupo <nº> primary on/off', 'Bot primario del grupo'],
-        ['mb aviso <nº> <texto>', 'Enviar aviso a un grupo']
+        ['mb aviso <nº|jid@g.us> <texto>', 'Enviar aviso a un grupo'],
+        ['mb aviso all <texto>', 'Enviar aviso a todos los grupos'],
+        ['mb grupos all <texto>', 'Enviar aviso a todos los grupos']
     ]],
     ['𝐒𝐈𝐒𝐓𝐄𝐌𝐀 & 𝐂𝐀𝐑𝐏𝐄𝐓𝐀𝐒', '> *_✐Archivos, reinicio, apagado y actualización._*', [
         ['mb carpetas [ruta]', 'Explorar carpetas del bot'],
@@ -651,6 +654,52 @@ async function defaultOwnerNumber(conn, ctx) {
         }
     }
     return ''
+}
+
+// Grupos destino para avisos: registrados en la DB + grupos en vivo del bot principal (sin duplicados)
+async function broadcastGroupTargets() {
+    const set = new Set(groupEntries())
+    const main = global.mainConn
+    if (typeof main?.groupFetchAllParticipating === 'function') {
+        try {
+            const live = await Promise.race([
+                main.groupFetchAllParticipating(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
+            ])
+            for (const id of Object.keys(live || {})) {
+                if (id.endsWith('@g.us')) set.add(id)
+            }
+        } catch {}
+    }
+    return [...set].sort()
+}
+
+async function broadcastNotice(reply, text, p) {
+    if (!text) return reply('> Escribe el aviso: *' + p + 'mb grupos all <texto>* o *' + p + 'mb aviso all <texto>*')
+    const targets = await broadcastGroupTargets()
+    if (!targets.length) return reply('> `No hay grupos para enviar el aviso.`')
+    const sender = global.mainConn?.user ? global.mainConn : null
+    if (!sender) return reply('> `El bot principal no está conectado.`')
+    const delay = Number.isFinite(runtime.broadcastDelay) ? Math.max(0, runtime.broadcastDelay) : 350
+    let okCount = 0
+    const failed = []
+    for (let k = 0; k < targets.length; k++) {
+        const g = targets[k]
+        try {
+            await sender.sendMessage(g, { text: '📢 *AVISO DEL OWNER*\n\n' + text })
+            okCount++
+        } catch (e) {
+            failed.push(g + ' (' + (e?.message || e) + ')')
+        }
+        if (delay > 0 && k < targets.length - 1) await new Promise(r => setTimeout(r, delay))
+    }
+    let out = '📢 *Aviso enviado a ' + okCount + ' de ' + targets.length + ' grupo(s).*'
+    if (failed.length) out += '\n❌ Fallaron ' + failed.length + ':\n' + failed.slice(0, 15).map(f => '┃ ' + f).join('\n') + (failed.length > 15 ? '\n… y ' + (failed.length - 15) + ' más' : '')
+    return reply(out)
+}
+
+function isAllToken(v) {
+    return ['all', 'todos', 'todas'].includes(String(v || '').toLowerCase())
 }
 
 export async function runMiniCommand(ctx, parsed) {
@@ -787,6 +836,9 @@ export async function runMiniCommand(ctx, parsed) {
         }
 
         case 'grupos': case 'groups': {
+            if (isAllToken(args[0])) {
+                return broadcastNotice(reply, args.slice(1).join(' ').trim(), p)
+            }
             const groups = groupEntries()
             if (!groups.length) return reply('> `No hay grupos registrados todavía.`')
             const chats = global.db.data.chats
@@ -797,7 +849,7 @@ export async function runMiniCommand(ctx, parsed) {
                 lines.push('*[ ' + (i + 1) + ' ]* ' + (await groupName(conn, g)) + '\n┃ ' + g + '\n┃ Welcome: ' + (c.welcome ? '🟢' : '🔴') + ' · Bye: ' + (c.bye ? '🟢' : '🔴') + ' · Primario: ' + (c.primaryBot ? String(c.primaryBot).split('@')[0] : '—'))
             }
             const more = groups.length > 60 ? '\n… y ' + (groups.length - 60) + ' más' : ''
-            return reply('👥 *Grupos (' + groups.length + '):*\n\n' + lines.join('\n') + more + '\n\n> ' + p + 'mb grupo <nº> welcome|bye|primary on/off\n> ' + p + 'mb aviso <nº> <texto>')
+            return reply('👥 *Grupos (' + groups.length + '):*\n\n' + lines.join('\n') + more + '\n\n> ' + p + 'mb grupo <nº> welcome|bye|primary on/off\n> ' + p + 'mb aviso <nº|all|jid@g.us> <texto>' + '\n> ' + p + 'mb grupos all <texto>')
         }
 
         case 'grupo': case 'group': {
@@ -829,15 +881,28 @@ export async function runMiniCommand(ctx, parsed) {
         }
 
         case 'aviso': case 'anuncio': {
+            if (isAllToken(args[0])) {
+                return broadcastNotice(reply, args.slice(1).join(' ').trim(), p)
+            }
             const groups = groupEntries()
-            const i = Number(args[0])
+            const target = String(args[0] || '')
             const text = args.slice(1).join(' ').trim()
-            if (!Number.isInteger(i) || i < 1 || i > groups.length) return reply('> `Número de grupo inválido.`')
-            if (!text) return reply('> Escribe el aviso: *' + p + 'mb aviso ' + i + ' <texto>*')
+            let g = null
+            let label = ''
+            if (/^[0-9-]+@g\.us$/i.test(target)) {
+                g = target
+                label = await groupName(conn, g)
+            } else {
+                const i = Number(target)
+                if (!Number.isInteger(i) || i < 1 || i > groups.length) return reply('> `Número de grupo inválido.` Usa *' + p + 'mb grupos* para ver la lista, *' + p + 'mb aviso all <texto>* para todos o pega el ID del grupo (xxxx@g.us).')
+                g = groups[i - 1]
+                label = '*[ ' + i + ' ]* ' + (await groupName(conn, g))
+            }
+            if (!text) return reply('> Escribe el aviso: *' + p + 'mb aviso ' + target + ' <texto>*')
             const sender = global.mainConn?.user ? global.mainConn : conn
             try {
-                await sender.sendMessage(groups[i - 1], { text: '📢 *AVISO DEL OWNER*\n\n' + text })
-                return reply('✅ Aviso enviado al grupo *[ ' + i + ' ]* ' + (await groupName(conn, groups[i - 1])))
+                await sender.sendMessage(g, { text: '📢 *AVISO DEL OWNER*\n\n' + text })
+                return reply('✅ Aviso enviado al grupo ' + label)
             } catch (e) {
                 return reply('❌ No pude enviar el aviso: ' + e.message)
             }
