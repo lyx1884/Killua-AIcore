@@ -318,7 +318,33 @@ export function parseMiniCommand(body, prefixes) {
     const head = parts.shift().toLowerCase()
     if (!MENU_COMMANDS.has(head)) return null
     const sub = (parts.shift() || '').toLowerCase()
-    return { prefix: p, head, sub, args: parts, text: parts.join(' ') }
+    return { prefix: p, head, sub, args: parts, text: parts.join(' '), body }
+}
+
+// Texto libre después de los primeros `skipTokens` tokens del comando, conservando
+// saltos de línea, líneas en blanco e indentación tal como los escribió el owner.
+// Solo se quitan los espacios/tabs que separan el comando del texto y, si el texto
+// empieza en la línea siguiente, ese único salto de línea.
+export function rawTailText(body, skipTokens) {
+    if (!body) return ''
+    const re = /\S+/g
+    let end = 0
+    for (let k = 0; k < skipTokens; k++) {
+        const m = re.exec(body)
+        if (!m) return ''
+        end = m.index + m[0].length
+    }
+    let rest = body.slice(end)
+    rest = rest.replace(/^[ \t]+/, '')
+    if (rest.startsWith('\r\n')) rest = rest.slice(2)
+    else if (rest.startsWith('\n')) rest = rest.slice(1)
+    return rest.replace(/\s+$/, '')
+}
+
+// Tokens antes del texto libre: prefijo + comando + subcomando + argumentos previos
+function tailAfter(parsed, tokensBeforeText) {
+    if (typeof parsed?.body !== 'string') return null
+    return rawTailText(parsed.body, tokensBeforeText)
 }
 
 // ------------------------------------------------------------
@@ -1058,7 +1084,7 @@ async function runMiniCommandCore(ctx, parsed) {
                 return reply(awayStatusText(s, p))
             }
             if (['msg', 'mensaje', 'texto'].includes(v)) {
-                const t = args.slice(1).join(' ').trim()
+                const t = tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim()
                 if (!t) {
                     s.away.message = DEFAULT_AWAY_MESSAGE; saveDb()
                     return reply('💬 Mensaje de ausencia restablecido al predeterminado:\n\n' + s.away.message)
@@ -1077,7 +1103,7 @@ async function runMiniCommandCore(ctx, parsed) {
                     : '💬 *IA de ausencia desactivada.* Se usará el mensaje fijo.')
             }
             if (['prompt', 'personalidad', 'instrucciones'].includes(v)) {
-                const t = args.slice(1).join(' ').trim()
+                const t = tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim()
                 if (!t) {
                     s.away.aiPrompt = DEFAULT_AWAY_PROMPT; saveDb()
                     return reply('🧠 *Prompt de IA restablecido al predeterminado:*\n\n' + s.away.aiPrompt)
@@ -1153,7 +1179,7 @@ async function runMiniCommandCore(ctx, parsed) {
                 return reply(applyAwayScopeToggle(s, { scope: 'groups', onoff: parseOnOff(args[0]) }, p))
             }
             if (isAllToken(args[0])) {
-                return broadcastNotice(reply, args.slice(1).join(' ').trim(), p)
+                return broadcastNotice(reply, tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim(), p)
             }
             const groups = groupEntries()
             if (!groups.length) return reply('> `No hay grupos registrados todavía.`')
@@ -1198,11 +1224,11 @@ async function runMiniCommandCore(ctx, parsed) {
 
         case 'aviso': case 'anuncio': {
             if (isAllToken(args[0])) {
-                return broadcastNotice(reply, args.slice(1).join(' ').trim(), p)
+                return broadcastNotice(reply, tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim(), p)
             }
             const groups = groupEntries()
             const target = String(args[0] || '')
-            const text = args.slice(1).join(' ').trim()
+            const text = tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim()
             let g = null
             let label = ''
             if (/^[0-9-]+@g\.us$/i.test(target)) {
