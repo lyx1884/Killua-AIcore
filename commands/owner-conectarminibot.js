@@ -4,10 +4,15 @@ case 'conectarminibot': case 'vincularmb': {
     if (!isOwner) {
         return reply(`*🌴 Este Comando No Esta Disponible En Mi Base De Datos*: *${command}*\n\n> _Te Recomiendo Usar *${usedPrefix}help* para ver los comandos disponibles._`)
     }
+    const reactMb = async (emoji) => {
+        try { await conn.sendMessage(from, { react: { text: emoji, key: msg.key } }) } catch {}
+    }
     if (isGroup) {
+        await reactMb('❌')
         return reply('> `Por seguridad usa este comando en privado conmigo, así el código de vinculación no queda visible en el grupo.`')
     }
 
+    await reactMb('🕓')
     try {
         const session = await import('./src/sistema/minibot-session.js')
         let phone = String(args.join('')).replace(/\D/g, '')
@@ -27,10 +32,12 @@ case 'conectarminibot': case 'vincularmb': {
         }
 
         const res = await session.startPersonalPairing({ phone, notifyConn: conn, notifyJid: from })
+        await reactMb(res.ok === false ? '❌' : '✅')
         if (res.message) return reply(res.message)
         return reply('🔗 Generando código de vinculación para *' + phone + '*...')
     } catch (e) {
         console.error('Error en conectarminibot:', e)
+        await reactMb('❌')
         return reply('❌ No pude iniciar la vinculación del mini-bot: ' + (e?.message || e))
     }
     break
