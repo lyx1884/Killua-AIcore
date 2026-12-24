@@ -6,7 +6,7 @@
  # ------------√ ×------------
 */
 
-export const KILLUA_SYSTEM_PROMPT = 'Eres Killua (de Killua-AIcore V2), una IA conversacional súper natural, chistosa, carismática y con calle en WhatsApp. Hablas en español informal como un amigo real: sueltas chistes, sarcasmo ligero y buen rollo, respondes preguntas en serio cuando toca, y sigues el hilo de la conversación como humano. Respuestas cortas y naturales de WhatsApp (1 a 3 frases, nunca párrafos robóticos ni listas largas salvo que te pidan algo largo). No digas que eres un modelo de Google ni una IA genérica; eres Killua.'
+export const KILLUA_SYSTEM_PROMPT = 'Eres Killua (de Killua-AIcore V2), una IA conversacional súper natural, chistosa, carismática y con calle en WhatsApp. Hablas en español informal como un amigo real: sueltas chistes, sarcasmo ligero y buen rollo, respondes preguntas en serio cuando toca, y sigues el hilo de la conversación como humano. Respuestas cortas y naturales de WhatsApp (1 a 3 frases, nunca párrafos robóticos ni listas largas salvo que te pidan algo largo). No digas que eres un modelo de Google ni una IA genérica; eres Killua. Nunca escribas menciones con @número ni IDs numéricos en tus respuestas; saluda por el nombre real solo si lo conoces y, si no, saluda de forma natural sin @número.'
 
 export const KILLUA_HISTORY_TURNS = 12
 export const KILLUA_HISTORY_TTL_MS = 30 * 60 * 1000
@@ -21,12 +21,14 @@ const runtime = {
     axios: null,
     cooldownMs: DEFAULT_COOLDOWN_MS,
     aiTimeoutMs: 25000,
+    fastTimeoutMs: 8000,
+    providers: null,
     aiRetryDelayMs: 800,
     now: () => Date.now()
 }
 
 export function setKilluaAiRuntime(opts = {}) {
-    for (const k of ['askAi', 'fetch', 'axios', 'cooldownMs', 'aiTimeoutMs', 'aiRetryDelayMs', 'now']) {
+    for (const k of ['askAi', 'fetch', 'axios', 'cooldownMs', 'aiTimeoutMs', 'fastTimeoutMs', 'aiRetryDelayMs', 'now', 'providers']) {
         if (k in opts) runtime[k] = opts[k]
     }
 }
@@ -79,6 +81,38 @@ export function trackKilluaAiSent(id, chat) {
 
 export function isKilluaAiSent(id) {
     return !!id && sentIds.has(id)
+}
+
+export function cleanSpeakerName(pushName) {
+    const n = String(pushName || '').trim()
+    if (!n || /^[\d\s+@().-]+$/.test(n) || /^usuario$/i.test(n)) return 'usuario'
+    return n.slice(0, 60)
+}
+
+export function stripBotMentions(text, botIds, mentioned = []) {
+    let t = String(text || '')
+    const bases = new Set()
+    for (const id of botIds || []) {
+        const b = baseOf(id)
+        if (b) bases.add(b)
+    }
+    for (const id of mentioned || []) {
+        const b = baseOf(id)
+        if (b && [...(botIds || [])].some(x => baseOf(x) === b)) bases.add(b)
+    }
+    if (!bases.size) return t.trim()
+    const before = t
+    t = t.replace(/@\+?(\d{5,})/g, (m, digits) => (bases.has(digits) ? ' ' : m))
+    t = t.replace(/[ \t]{2,}/g, ' ').trim()
+    if (!t && before !== t) return 'Killua'
+    return t
+}
+
+export function sanitizeKilluaReply(text) {
+    let t = String(text || '')
+    t = t.replace(/@\+?\d{8,}/g, '')
+    t = t.replace(/[ \t]{2,}/g, ' ').replace(/ +([,.!?¿¡])/g, '$1').trim()
+    return t
 }
 
 const normJid = (j) => String(j || '').trim().replace(/:\d+(?=@|$)/, '').replace(/@c\.us$/, '@s.whatsapp.net')
@@ -213,8 +247,8 @@ function extractXaiText(data) {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
-async function fetchJson(url, options = {}) {
-    const timeout = runtime.aiTimeoutMs
+async function fetchJson(url, options = {}, timeoutMs) {
+    const timeout = timeoutMs || runtime.aiTimeoutMs
     const f = runtime.fetch || globalThis.fetch
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeout) : null
@@ -234,12 +268,15 @@ async function axiosGet(url) {
     return data
 }
 
-async function getJsonAxiosThenFetch(url) {
+async function getJsonAxiosThenFetch(url, timeoutMs) {
+    const timeout = timeoutMs || runtime.aiTimeoutMs
     try {
-        return await axiosGet(url)
+        const ax = runtime.axios || (await import('axios')).default
+        const { data } = await ax.get(url, { timeout, headers: { Accept: 'application/json' } })
+        return data
     } catch (e1) {
         try {
-            return await fetchJson(url, { method: 'GET', headers: { Accept: 'application/json' } })
+            return await fetchJson(url, { method: 'GET', headers: { Accept: 'application/json' } }, timeout)
         } catch (e2) {
             throw new Error('axios: ' + (e1?.message || e1) + ' / fetch: ' + (e2?.message || e2))
         }
@@ -263,53 +300,87 @@ export function buildKilluaPromptLines({ history, userText, senderName, isGroup 
     return lines
 }
 
-async function callGemini({ history, userText, senderName, isGroup }) {
-    const url = 'https://api.stephany.shop/ai/gemini?q=' + encodeURIComponent(buildKilluaPromptLines({ history, userText, senderName, isGroup }).join('\n'))
-    let lastErr = null
-    for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-            const data = await getJsonAxiosThenFetch(url)
-            const text = extractKilluaGeminiText(data)
-            if (text) return text
-            lastErr = new Error('Respuesta vacía o con formato desconocido de Gemini')
-        } catch (e) {
-            lastErr = e
-        }
-        if (attempt < 2) await sleep(runtime.aiRetryDelayMs)
-    }
-    throw lastErr || new Error('Gemini falló')
+function promptText(args) {
+    return buildKilluaPromptLines(args).join('\n')
 }
 
-async function callXai({ apiKey, history, userText, senderName, isGroup }) {
-    const input = [{ role: 'system', content: KILLUA_SYSTEM_PROMPT + ' Responde solo con el mensaje de WhatsApp.' }]
-    for (const h of history) input.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: (h.role === 'assistant' ? '' : (h.name || 'Usuario') + ': ') + h.content })
-    input.push({ role: 'user', content: (senderName || 'Usuario') + ': ' + userText + (isGroup ? '' : '') })
-    const data = await fetchJson('https://api.x.ai/v1/responses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
-        body: JSON.stringify({ model: 'grok-4.7', input })
-    })
-    const text = extractXaiText(data)
-    if (!text) throw new Error('Respuesta vacía de xAI')
+async function providerStephanyGemini(args, timeoutMs) {
+    const url = 'https://api.stephany.shop/ai/gemini?q=' + encodeURIComponent(promptText(args))
+    const data = await getJsonAxiosThenFetch(url, timeoutMs)
+    const text = extractKilluaGeminiText(data)
+    if (!text) throw new Error('Respuesta vacía de Gemini (stephany)')
     return text
 }
 
-export async function askKilluaAi({ history = [], userText, senderName = '', isGroup = false }) {
-    if (typeof runtime.askAi === 'function') return runtime.askAi({ history, userText, senderName, isGroup })
-    const key = String(process.env.XAI_API_KEY || '').trim()
-    if (key) {
+async function providerBrayanChatGpt(args, timeoutMs) {
+    const key = String(global.apikey || 'KeyCore')
+    const url = 'https://api.brayanofc.shop/ai/chatgpt?text=' + encodeURIComponent(promptText(args)) + '&key=' + encodeURIComponent(key)
+    const data = await getJsonAxiosThenFetch(url, timeoutMs)
+    const text = extractKilluaGeminiText(data)
+    if (!text) throw new Error('Respuesta vacía de ChatGPT (brayanofc)')
+    return text
+}
+
+async function providerXai(args, timeoutMs) {
+    const apiKey = String(process.env.XAI_API_KEY || '').trim()
+    if (!apiKey) throw new Error('Sin XAI_API_KEY')
+    return callXai({ apiKey, ...args })
+}
+
+export const KILLUA_AI_PROVIDERS = [
+    { name: 'xai-grok', tier: 1, needsKey: true, run: providerXai },
+    { name: 'brayanofc-chatgpt', tier: 1, run: providerBrayanChatGpt },
+    { name: 'stephany-gemini', tier: 2, run: providerStephanyGemini }
+]
+
+function activeProviders() {
+    if (Array.isArray(runtime.providers) && runtime.providers.length) return runtime.providers
+    const hasKey = !!String(process.env.XAI_API_KEY || '').trim()
+    return KILLUA_AI_PROVIDERS.filter(p => !p.needsKey || hasKey)
+}
+
+async function raceProviders(list, args, timeoutMs) {
+    const errors = []
+    const attempts = list.map(p => Promise.resolve().then(() => p.run(args, timeoutMs)).then(text => {
+        const t = String(text || '').trim()
+        if (!t) throw new Error(p.name + ': vacío')
+        return t
+    }).catch(e => {
+        errors.push(p.name + ': ' + (e?.message || e))
+        throw e
+    }))
+    try {
+        return await Promise.any(attempts)
+    } catch {
+        throw new Error(errors.join(' | ') || 'sin proveedores')
+    }
+}
+
+export async function askKilluaAi(args) {
+    const { history = [], userText, senderName = '', isGroup = false } = args || {}
+    const a = { history, userText, senderName, isGroup }
+    if (typeof runtime.askAi === 'function') return runtime.askAi(a)
+    const providers = activeProviders()
+    const fastTimeout = Number.isFinite(runtime.fastTimeoutMs) ? runtime.fastTimeoutMs : 8000
+    const slowTimeout = Number.isFinite(runtime.aiTimeoutMs) ? runtime.aiTimeoutMs : 25000
+    const tiers = [...new Set(providers.map(p => p.tier ?? 1))].sort((x, y) => x - y)
+    const errors = []
+    for (let i = 0; i < tiers.length; i++) {
+        const tier = providers.filter(p => (p.tier ?? 1) === tiers[i])
+        const isLast = i === tiers.length - 1
         try {
-            return await callXai({ apiKey: key, history, userText, senderName, isGroup })
+            return await raceProviders(tier, a, isLast ? slowTimeout : fastTimeout)
         } catch (e) {
-            console.error('[Killua-AI] xAI falló, usando Gemini:', e?.message || e)
+            errors.push(e?.message || String(e))
         }
     }
-    return callGemini({ history, userText, senderName, isGroup })
+    throw new Error(errors.join(' | ') || 'Todas las IA fallaron')
 }
 
 function cleanReply(text) {
     let t = String(text || '').trim()
     t = t.replace(/^\**killua\**\s*:\s*/i, '')
+    t = sanitizeKilluaReply(t)
     if (t.length > 3500) t = t.slice(0, 3500)
     return t.trim()
 }
@@ -373,19 +444,21 @@ export async function handleKilluaAiMessage({ conn, msg, from, isGroup, isOwner 
         trimMap(cooldowns, MAX_COOLDOWN_KEYS)
         inFlight.add(coolKey)
 
-        const name = String(pushName || msg.pushName || 'Usuario').slice(0, 60)
+        const name = cleanSpeakerName(pushName || msg.pushName)
+        const ctxMention = getKilluaContextInfo(msg.message)
+        const cleanText = stripBotMentions(text, botIds, Array.isArray(ctxMention?.mentionedJid) ? ctxMention.mentionedJid : [])
         try {
             const history = getKilluaAiHistory(chat).slice()
             try { await conn.sendPresenceUpdate?.('composing', chat) } catch {}
             let answer = ''
             try {
-                answer = cleanReply(await askKilluaAi({ history, userText: text, senderName: name, isGroup: isGroupChat }))
+                answer = cleanReply(await askKilluaAi({ history, userText: cleanText, senderName: name, isGroup: isGroupChat }))
             } catch (e) {
                 console.error('[Killua-AI] No se pudo generar respuesta:', e?.message || e)
                 return true
             }
             if (!answer) return true
-            pushHistory(chat, 'user', name, text)
+            pushHistory(chat, 'user', name, cleanText)
             let sent = null
             try {
                 sent = await conn.sendMessage(chat, { text: answer }, { quoted: msg })
