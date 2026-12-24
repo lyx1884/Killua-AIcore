@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Fantasmas System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'fantasmas': {
     const descMap = { fantasmas: 'ᴠᴇʀ ᴍɪᴇᴍʙʀᴏs ғᴀɴᴛᴀsᴍᴀs' };

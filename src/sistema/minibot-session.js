@@ -1,13 +1,10 @@
-// ============================================================
-//  Sesión dedicada del WhatsApp personal del owner — Mini-Bot
-//  Killua-AIcore
-//
-//  - Carpeta de auth propia: sessions/minibot-owner
-//  - NUNCA se registra en global.conns (no es un subbot público)
-//  - NUNCA ejecuta comandos normales de Killua-AIcore
-//  - Solo atiende: comandos .mb escritos por el owner (fromMe) en cualquier chat, grupos incluidos
-//    y la auto-respuesta de ausencia a privados de otras personas.
-// ============================================================
+/*
+ # ------------√ ×------------
+    # Mini-Bot Session System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 import fs from 'fs'
 import path from 'path'
 import {
@@ -34,7 +31,7 @@ import {
 
 export const PERSONAL_SESSION_DIR = path.join(PROJECT_ROOT, 'sessions', 'minibot-owner')
 
-const PAIRING_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTVWXYZ' // sin caracteres ambiguos (0,O,I,U)
+const PAIRING_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTVWXYZ'
 const BASE_BACKOFF_MS = 3000
 const MAX_BACKOFF_MS = 60000
 const PAIRING_TIMEOUT_MS = 60000
@@ -42,8 +39,8 @@ const PAIRING_WINDOW_MS = 3 * 60 * 1000
 
 const state = {
     sock: null,
-    status: 'idle', // idle | connecting | pairing | open | reconnecting | closed | loggedOut
-    mode: null, // 'code' | 'auto'
+    status: 'idle',
+    mode: null,
     phone: '',
     openedAt: null,
     attempts: 0,
@@ -52,13 +49,12 @@ const state = {
     pairingRequested: false,
     pairingStartedAt: 0,
     pairingCode: null,
-    notify: null, // async (text) => {}
+    notify: null,
     notifyConn: null,
     notifyJid: null,
     generation: 0
 }
 
-// Permite inyectar dependencias en pruebas
 const deps = {
     makeWASocket,
     useMultiFileAuthState,
@@ -77,7 +73,6 @@ export function personalSessionHasCreds() {
     try {
         if (!fs.existsSync(credsPath())) return false
         const c = JSON.parse(fs.readFileSync(credsPath(), 'utf8'))
-        // Solo reconectar si la vinculación llegó a completarse
         return !!(c && (c.registered || c.account || c.me?.id) && c.registered !== false)
     } catch {
         return false
@@ -137,9 +132,6 @@ function fmtDuration(ms) {
     return out.join(' ')
 }
 
-// ------------------------------------------------------------
-// Arranque de la sesión
-// ------------------------------------------------------------
 async function createSocket(gen) {
     const logger = P({ level: 'silent' })
     if (!fs.existsSync(deps.sessionDir)) fs.mkdirSync(deps.sessionDir, { recursive: true })
@@ -188,7 +180,6 @@ async function handleConnectionUpdate(sock, gen, u) {
     const { connection, lastDisconnect, qr } = u
 
     if (qr && state.mode === 'code' && !state.pairingRequested && !sock.authState?.creds?.registered) {
-        // Solo vinculación por código de número: nunca se envía QR
         requestPairing(sock, gen).catch(() => {})
     }
 
@@ -230,7 +221,6 @@ async function handleConnectionUpdate(sock, gen, u) {
             return
         }
 
-        // Vinculación por código que nunca se completó: no reintentar indefinidamente
         const registered = !!sock.authState?.creds?.registered
         if (!registered && state.mode === 'code' && Date.now() - state.pairingStartedAt > PAIRING_WINDOW_MS) {
             state.status = 'closed'
@@ -265,7 +255,6 @@ async function requestPairing(sock, gen) {
         try {
             code = await sock.requestPairingCode(state.phone, custom)
         } catch (e) {
-            // Si el servidor rechaza el código personalizado, intentar sin él
             code = await sock.requestPairingCode(state.phone)
         }
         state.pairingCode = formatPairingCode(code || custom)
@@ -284,9 +273,6 @@ async function requestPairing(sock, gen) {
     }
 }
 
-// ------------------------------------------------------------
-// API pública
-// ------------------------------------------------------------
 export function getPersonalSessionInfo() {
     const sock = state.sock
     const connected = state.status === 'open' && !!sock?.user
@@ -341,7 +327,6 @@ export async function startPersonalPairing({ phone, notifyConn, notifyJid }) {
         state.phone = digits
     }
 
-    // Cerrar cualquier intento previo
     await closePersonalSocket(false)
     clearReconnectTimer()
     if (!personalSessionHasCreds()) clearSessionDir()
@@ -410,7 +395,6 @@ export async function disconnectPersonalSession() {
     return had
 }
 
-// Cierre limpio sin borrar credenciales (reinicio / apagado del bot principal)
 export async function closePersonalSessionForExit() {
     state.manualStop = true
     state.generation++
@@ -419,7 +403,6 @@ export async function closePersonalSessionForExit() {
     state.status = 'closed'
 }
 
-// Auto-conexión al iniciar index.js
 export async function autoStartPersonalSession() {
     try {
         if (!personalSessionHasCreds()) return false
@@ -438,9 +421,6 @@ export async function autoStartPersonalSession() {
     }
 }
 
-// ------------------------------------------------------------
-// Mensajes entrantes en el WhatsApp personal
-// ------------------------------------------------------------
 function mainPrefixes() {
     const p = global.prefix
     return Array.isArray(p) ? p : [p || '.']
@@ -455,7 +435,6 @@ async function isSelfChat(sock, key) {
     add(sock?.authState?.creds?.me?.lid)
     const chat = [key.remoteJid, key.remoteJidAlt].map(normalizeJid).filter(Boolean)
     for (const c of chat) if (self.has(c)) return true
-    // Intentar mapear LID <-> PN
     const map = sock?.signalRepository?.lidMapping
     for (const c of chat) {
         try {
@@ -468,7 +447,6 @@ async function isSelfChat(sock, key) {
             }
         } catch {}
     }
-    // Comparar también contra los IDs propios mapeados
     for (const s of [...self]) {
         try {
             if (s.endsWith('@s.whatsapp.net')) {
@@ -491,11 +469,8 @@ export async function handlePersonalMessage(sock, msg) {
     const isGroup = from.endsWith('@g.us')
 
     if (key.fromMe) {
-        // Ignorar eco de mensajes enviados por el propio mini-bot
         if (isMiniBotSentMessage(key.id)) return 'ignored'
 
-        // Mensajes escritos por el propio owner desde su WhatsApp personal:
-        // valen en el chat contigo mismo, en cualquier privado y en cualquier grupo.
         const body = extractBody(msg)
         const parsed = parseMiniCommand(body, mainPrefixes())
         if (!parsed) return 'ignored'
@@ -514,15 +489,11 @@ export async function handlePersonalMessage(sock, msg) {
         return 'command'
     }
 
-    // Mensajes de otras personas: nunca ejecutan el mini-bot.
-    // Privados y grupos (si mencionan o responden al owner) -> ausencia
     const replied = await handlePersonalAwayAutoReply({ conn: sock, msg, from })
     return replied ? 'away' : 'ignored'
 }
 
 async function handlePersonalUpsert(sock, m) {
-    // 'notify' = mensajes nuevos. 'append' puede traer mensajes recibidos mientras el bot estaba reconectando:
-    // solo se atienden si son recientes (menos de 2 minutos) para no responder historial viejo.
     if (!m || !Array.isArray(m.messages) || !['notify', 'append'].includes(m.type)) return
     for (const msg of m.messages) {
         try {

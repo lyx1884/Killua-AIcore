@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Estadisticas System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: info
 case 'estadisticas': {
     const desc = 'ᴇsᴛᴀᴅɪ́sᴛɪᴄᴀs ᴅᴇ ᴜsᴏ'

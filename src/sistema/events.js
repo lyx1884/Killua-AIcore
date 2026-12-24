@@ -1,6 +1,3 @@
-// Registro compartido (mismo proceso para bot oficial y subbots) de bienvenidas/despedidas
-// ya enviadas, para evitar duplicados cuando la misma salida llega por el evento
-// group-participants.update y además se dispara desde un comando (p. ej. .kick).
 const recentAnnouncements = global.__killuaParticipantAnnouncements instanceof Map
     ? global.__killuaParticipantAnnouncements
     : (global.__killuaParticipantAnnouncements = new Map())
@@ -49,8 +46,6 @@ async function participantKeys(conn, input) {
     return keys
 }
 
-// Cada conexión (bot oficial / cada subbot) tiene su propio registro, para no
-// bloquear a otro bot que también deba anunciar cuando no hay setprimary.
 const connScopes = new WeakMap()
 let connScopeCounter = 0
 function connScope(conn) {
@@ -80,7 +75,6 @@ export async function handleGroupParticipants(conn, update) {
         const { id, participants } = update
         if (!id || !participants?.length) return
 
-        // 'leave' (salida voluntaria) se trata igual que 'remove'
         const action = update.action === 'leave' ? 'remove' : update.action
         if (action !== 'add' && action !== 'remove') return
 
@@ -93,9 +87,6 @@ export async function handleGroupParticipants(conn, update) {
         if (action === 'add' && !chat.welcome) return
         if (action === 'remove' && !chat.bye) return
 
-        // Descartar participantes ya anunciados hace poco (evita despedidas duplicadas).
-        // La comprobación y el marcado se hacen de forma síncrona para que dos avisos
-        // simultáneos (evento + comando) no pasen ambos el filtro.
         const resolved = []
         for (const user of participants) {
             const keys = await participantKeys(conn, user)
@@ -129,7 +120,6 @@ export async function handleGroupParticipants(conn, update) {
             let jid = participantJid(user)
             if (!jid) continue
 
-            // Si solo tenemos el LID, intentar mostrar el número real
             if (jid.endsWith('@lid')) {
                 try {
                     const pn = await conn?.signalRepository?.lidMapping?.getPNForLID?.(jid.split(':')[0])

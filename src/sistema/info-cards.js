@@ -1,4 +1,10 @@
-// Tarjetas decoradas para los comandos de información (reportes, estado...)
+/*
+ # ------------√ ×------------
+    # Info Cards System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 export const STAFF_GROUP = '120363432963516674@g.us'
 export const CANAL_JID = '120363422673025255@newsletter'
 export const CANAL_NOMBRE = '✐ 𝐎𝐟𝐢𝐜𝐢𝐚𝐥 𝚔𝚒𝚕𝚒-𝐀𝐢 🌩️'
@@ -17,7 +23,6 @@ export function rcanal(extra = {}) {
     }
 }
 
-// Envía un texto con la etiqueta de reenviado del canal (rcanal)
 export async function sendCard(conn, jid, text, { mentions = [], quoted = null } = {}) {
     const content = { text, mentions, contextInfo: rcanal() }
     return quoted ? conn.sendMessage(jid, content, { quoted }) : conn.sendMessage(jid, content)

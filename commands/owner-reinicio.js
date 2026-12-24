@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Reinicio System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: admin
 case 'reinicio': {
     const desc = 'ʀᴇɪɴɪᴄɪᴀʀ ʙᴏᴛ'

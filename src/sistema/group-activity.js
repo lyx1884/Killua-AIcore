@@ -1,6 +1,9 @@
-// Actividad de mensajes por grupo para .fantasmas, .topactivos y .kickfantasmas
-// Los IDs se guardan normalizados (sin :device). Un mismo miembro puede tener registro PN y LID;
-// al consultar se suman todos los registros que coinciden con sus identificadores.
+/*
+ # ------------√ ×------------
+    # Group Activity System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
 
 const baseOf = (jid) => String(jid || '').split('@')[0].split(':')[0]
 
@@ -30,7 +33,6 @@ export function getActivityStore(chatJid, create = false) {
     return chat.actividad
 }
 
-// ids: lista de JIDs del remitente (sender, altSender, realSender...)
 export function recordGroupActivity(chatJid, ids) {
     try {
         if (!chatJid || !chatJid.endsWith('@g.us')) return
@@ -39,7 +41,6 @@ export function recordGroupActivity(chatJid, ids) {
         const store = getActivityStore(chatJid, true)
         const users = store.users
         const primary = clean.find(j => j.endsWith('@s.whatsapp.net')) || clean[0]
-        // Une registros previos guardados bajo otro identificador del mismo usuario
         let entry = null
         for (const id of clean) {
             const e = users[id]
@@ -85,7 +86,6 @@ export function participantIds(p) {
     return [p.id, p.jid, p.lid, p.phoneNumber].filter(x => typeof x === 'string' && x)
 }
 
-// Devuelve { count, lastSeen } sumando los registros que correspondan al participante
 export async function activityForParticipant(conn, chatJid, participant) {
     const store = getActivityStore(chatJid, false)
     if (!store) return { count: 0, lastSeen: 0 }
@@ -97,7 +97,6 @@ export async function activityForParticipant(conn, chatJid, participant) {
         const nk = norm(k)
         if (!nk) return false
         if (ids.has(nk)) return true
-        // mismo número/base dentro del mismo servidor (PN con PN, LID con LID)
         for (const i of ids) {
             if (i.split('@')[1] === nk.split('@')[1] && baseOf(i) === baseOf(nk)) return true
         }

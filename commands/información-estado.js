@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Estado System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: info
 case 'estado': {
     const desc = 'ᴇsᴛᴀᴅᴏ ᴅᴇʟ ʙᴏᴛ ʏ sᴇʀᴠɪᴅᴏʀ'

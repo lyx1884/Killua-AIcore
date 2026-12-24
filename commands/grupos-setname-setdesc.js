@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Set Name / Set Desc System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'setname': {
     const descMap = { setname: 'ᴄᴀᴍʙɪᴀʀ ɴᴏᴍʙʀᴇ ᴅᴇʟ ɢʀᴜᴘᴏ', setdesc: 'ᴄᴀᴍʙɪᴀʀ ᴅᴇsᴄʀɪᴘᴄɪóɴ ᴅᴇʟ ɢʀᴜᴘᴏ' };

@@ -27,7 +27,6 @@ case 'setprimary': {
         return String(norm || jid).split('@')[0].split(':')[0]
     }
 
-    // Mapea cualquier identificador del bot (JID PN, LID o número base) a su JID canónico (<teléfono>@s.whatsapp.net)
     const idToBot = new Map()
     const registerBot = (idList, canonicalJid, botConn, overwrite = false) => {
         const canonical = decodeJid(canonicalJid || '')
@@ -46,7 +45,6 @@ case 'setprimary': {
         }
     }
 
-    // 1. Bots conectados en memoria (oficial + subbots)
     const allConn = [global.mainConn, ...(global.conns || [])].filter(c => c?.user)
     for (const c of allConn) {
         const pnJid = decodeJid(c.user?.id || '')
@@ -60,7 +58,6 @@ case 'setprimary': {
         registerBot(botIds, canonical, c, true)
     }
 
-    // 2. Sessions (bot oficial en disco, respaldo si falta algún identificador)
     try {
         const mainCredPath = join('Sessions', 'creds.json')
         if (fs.existsSync(mainCredPath)) {
@@ -74,7 +71,6 @@ case 'setprimary': {
         }
     } catch {}
 
-    // 3. Sockets-Sessions (subbots en disco)
     try {
         if (fs.existsSync('Sockets-Sessions')) {
             const subFolders = fs.readdirSync('Sockets-Sessions')
@@ -95,7 +91,6 @@ case 'setprimary': {
         }
     } catch {}
 
-    // 4. Resolver el objetivo mencionado/citado (soporta @s.whatsapp.net y @lid)
     let targetEntry = null
     for (const rawTarget of rawTargets) {
         const normTarget = decodeJid(String(rawTarget))
@@ -130,8 +125,6 @@ case 'setprimary': {
     if (iAmTarget) {
         await reply('> `Bot configurado como primario en este grupo`\n> `Los subbots permanecerán en silencio hasta usar ' + usedPrefix + 'delprimary`')
     } else {
-        // Si el bot elegido está conectado y también recibe este comando con el mismo prefijo, él responderá.
-        // Si usa otro prefijo o no está conectado ahora, confirmamos desde este bot para no dejar sin respuesta.
         const targetConn = targetEntry.conn
         const targetOnline = Boolean(targetConn?.user && (targetConn === global.mainConn || targetConn.isConnected !== false))
         const targetPrefixes = targetConn && typeof global.getBotPrefixList === 'function'

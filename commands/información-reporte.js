@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Reportes System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: info
 case 'reporte': {
     const descMap = { reporte: 'ʀᴇᴘᴏʀᴛᴀʀ ᴄᴏᴍᴀɴᴅᴏ ᴄᴏɴ ғᴀʟʟᴀs', reportechk: 'ᴍᴀʀᴄᴀʀ ʀᴇᴘᴏʀᴛᴇ ᴄᴏᴍᴏ ʀᴇsᴜᴇʟᴛᴏ', reportes: 'ᴠᴇʀ ʀᴇᴘᴏʀᴛᴇs ᴘᴇɴᴅɪᴇɴᴛᴇs' };

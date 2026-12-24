@@ -1,4 +1,10 @@
-// Utilidades compartidas por los comandos nuevos de la categoría grupos
+/*
+ # ------------√ ×------------
+    # Group Tools System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 import { participantIds, activityForParticipant } from './group-activity.js'
 
 export const baseOf = (jid) => String(jid || '').split('@')[0].split(':')[0]
@@ -22,7 +28,6 @@ export function contextInfoOf(msg) {
     return null
 }
 
-// Usuario objetivo: respuesta a un mensaje, mención o número escrito
 export function targetFromMessage(msg, args = []) {
     const ci = contextInfoOf(msg)
     if (ci?.participant) return ci.participant
@@ -82,7 +87,6 @@ export async function isBotParticipant(conn, p) {
     return participantIds(p).some(x => botIds.includes(baseOf(x)))
 }
 
-// JID preferido para mencionar: número si existe, si no el id del participante
 export function mentionJid(p) {
     const ids = participantIds(p)
     return normJid(ids.find(i => i.endsWith('@s.whatsapp.net')) || p?.id || ids[0])

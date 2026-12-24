@@ -1,3 +1,10 @@
+/*
+ # ------------√ ×------------
+    # Info Grupo System
+    # Creador: Xrljosedv Solo Para Killua-Wa
+ # ------------√ ×------------
+*/
+
 // category: grupos
 case 'infogrupo': {
     const descMap = { infogrupo: 'ɪɴғᴏʀᴍᴀᴄɪóɴ ᴅᴇʟ ɢʀᴜᴘᴏ' };
