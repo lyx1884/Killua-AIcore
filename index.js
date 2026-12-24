@@ -33,6 +33,7 @@ import yts from 'yt-search'
 import { Sticker, StickerTypes } from 'wa-sticker-formatter'
 import printLog from './src/sistema/consola.js'
 import { handleGroupParticipants } from './src/sistema/events.js'
+import { handleOwnerMiniBot, handleAwayAutoReply, isBlockedByMiniBotMode } from './src/sistema/minibot.js'
 global.handleGroupParticipants = handleGroupParticipants
 import readline from 'readline'
 import qrcode from 'qrcode'
@@ -649,6 +650,12 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
         const senderNumber = realSender.split('@')[0]
         const isOwner = isOwnerFromIds(senderIds)
 
+        // ===== MINI-BOT DEL OWNER: auto-respuesta de ausencia en privados =====
+        if (!isGroup) {
+            await handleAwayAutoReply({ conn, msg, from, isGroup })
+        }
+        // ===== /MINI-BOT =====
+
         if (user && user.banned && !isOwner) return
         if (settings.onlyowner && !isOwner) return
         if (!isGroup && settings.antiprivado && !isOwner) return
@@ -666,6 +673,14 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
                    (msg.message[type]?.text || msg.message[type]?.caption || '')
 
         body = typeof body === 'string' ? body.trim() : ''
+
+        // ===== MINI-BOT DEL OWNER (solo chat privado del owner, bot principal) =====
+        // Se evalúa antes de la pausa/modo privado para que el owner nunca quede bloqueado.
+        if (!isGroup && await handleOwnerMiniBot({ conn, msg, from, isGroup, customPrefix })) {
+            return
+        }
+        if (isBlockedByMiniBotMode(isOwner)) return
+        // ===== /MINI-BOT =====
 
         printLog(msg, conn)
 
