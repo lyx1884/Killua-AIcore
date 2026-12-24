@@ -175,6 +175,8 @@ export function getMiniState() {
     if (typeof s.away.autoEnabled !== 'boolean') s.away.autoEnabled = true
     if (!Number.isFinite(s.away.autoMinutes) || s.away.autoMinutes <= 0) s.away.autoMinutes = DEFAULT_AUTO_AWAY_MINUTES
     if (typeof s.away.notifyGroup !== 'string') s.away.notifyGroup = DEFAULT_AWAY_NOTIFY_GROUP
+    if (typeof s.away.replyPrivate !== 'boolean') s.away.replyPrivate = true
+    if (typeof s.away.replyGroups !== 'boolean') s.away.replyGroups = true
     return s
 }
 
@@ -679,6 +681,8 @@ const MINI_MENU_SECTIONS = [
     ]],
     ['𝐌𝐎𝐃𝐎 𝐀𝐔𝐒𝐄𝐍𝐓𝐄', '> *_✐Auto-respuesta IA (privados y menciones en grupos) y ausencia automática._*', [
         ['mb ausente on/off', 'Activar o desactivar modo ausente manual'],
+        ['mb ausencia on/off privado', 'Responder o no en chats privados'],
+        ['mb ausencia on/off grupos', 'Responder o no a menciones/respuestas en grupos'],
         ['mb ausente auto on/off|<min>', 'Ausencia automática tras minutos inactivo'],
         ['mb ausente ia on/off', 'Activar o desactivar respuestas con IA'],
         ['mb ausente prompt <texto>', 'Personalidad de la IA ausente'],
@@ -742,6 +746,8 @@ export function awayStatusText(s = getMiniState(), p = '.') {
         '*🌙 Estado actual:* ' + (active ? '🟢 Activo ahora (' + motivo + ')' : '🔴 Inactivo'),
         '*🖐️ Manual:* ' + (s.away.enabled ? '🟢 Activado' : '🔴 Desactivado'),
         '*⏱️ Automático:* ' + (s.away.autoEnabled ? '🟢 Activado (' + s.away.autoMinutes + ' min)' : '🔴 Desactivado'),
+        '*💬 Responder en privados:* ' + (s.away.replyPrivate ? '🟢 Sí' : '🔴 No'),
+        '*👥 Responder en grupos (menciones/respuestas):* ' + (s.away.replyGroups ? '🟢 Sí' : '🔴 No'),
         '*🤖 IA:* ' + aiLabel,
         '*🧠 Modelo xAI:* `' + model + '`',
         '*📣 Grupo aviso auto:* ' + (s.away.notifyGroup ? '`' + s.away.notifyGroup + '`' : 'Desactivado'),
@@ -749,7 +755,8 @@ export function awayStatusText(s = getMiniState(), p = '.') {
         '',
         '> ' + p + 'mb ausente on/off · ' + p + 'mb ausente auto on/off|<min>',
         '> ' + p + 'mb ausente ia on/off · ' + p + 'mb ausente prompt <texto>',
-        '> ' + p + 'mb ausente modelo <modelo> · ' + p + 'mb ausente grupo <jid|off>'
+        '> ' + p + 'mb ausente modelo <modelo> · ' + p + 'mb ausente grupo <jid|off>',
+        '> ' + p + 'mb ausencia on/off privado · ' + p + 'mb ausencia on/off grupos'
     ].join('\n')
 }
 
@@ -859,6 +866,40 @@ function isAllToken(v) {
     return ['all', 'todos', 'todas'].includes(String(v || '').toLowerCase())
 }
 
+// Alcance de la auto-respuesta de ausencia: privados / grupos
+function awayScopeFromToken(t) {
+    const x = String(t || '').toLowerCase()
+    if (['privado', 'privados', 'private', 'priv'].includes(x)) return 'private'
+    if (['grupos', 'groups', 'grupo', 'group'].includes(x)) return 'groups'
+    return null
+}
+
+// 'on privado', 'privado on', 'off grupos', 'grupos off'... (exactamente 2 tokens)
+function parseAwayScopeToggle(a, b) {
+    const ta = String(a || '').toLowerCase()
+    const tb = String(b || '').toLowerCase()
+    if (!ta || !tb) return null
+    const onA = parseOnOff(ta)
+    const scopeB = awayScopeFromToken(tb)
+    if (onA !== null && scopeB) return { scope: scopeB, onoff: onA }
+    const scopeA = awayScopeFromToken(ta)
+    const onB = parseOnOff(tb)
+    // 'grupo off' se reserva para el grupo de aviso automático
+    if (scopeA && onB !== null && !(scopeA === 'groups' && ['grupo', 'group'].includes(ta) && onB === false)) return { scope: scopeA, onoff: onB }
+    return null
+}
+
+function applyAwayScopeToggle(s, t, p) {
+    if (t.scope === 'private') {
+        s.away.replyPrivate = t.onoff; saveDb()
+        return (t.onoff ? '💬 *Ausencia en privados activada.* Responderé en los chats privados.' : '🔕 *Ausencia en privados desactivada.* No responderé en los chats privados.')
+            + '\n> ' + p + 'mb ausencia ' + (t.onoff ? 'off' : 'on') + ' privado'
+    }
+    s.away.replyGroups = t.onoff; saveDb()
+    return (t.onoff ? '👥 *Ausencia en grupos activada.* Responderé cuando te mencionen o respondan en grupos.' : '🔕 *Ausencia en grupos desactivada.* No responderé a menciones ni respuestas en grupos.')
+        + '\n> ' + p + 'mb ausencia ' + (t.onoff ? 'off' : 'on') + ' grupos'
+}
+
 export async function runMiniCommand(ctx, parsed) {
     const { conn, from, reply, prefix } = ctx
     const s = getMiniState()
@@ -924,6 +965,12 @@ export async function runMiniCommand(ctx, parsed) {
             s.paused = false; saveDb()
             return reply('▶️ *Bot reanudado.* Todos pueden usarlo de nuevo.')
         }
+        case 'on': case 'off': {
+            const scope = awayScopeFromToken(args[0])
+            if (!scope || args.length !== 1) return reply('❓ Subcomando desconocido: `' + sub + '`\n> Usa *' + p + 'mb ausencia on/off privado* o *' + p + 'mb ausencia on/off grupos*.')
+            return reply(applyAwayScopeToggle(s, { scope, onoff: sub === 'on' }, p))
+        }
+
         case 'privado': case 'private': case 'self': {
             s.onlyOwner = true; saveDb()
             return reply('🔒 *Modo privado activado.* Solo el owner puede usar el bot.')
@@ -939,8 +986,10 @@ export async function runMiniCommand(ctx, parsed) {
             return reply('*⚙️ Modo actual:* ' + modeLabel(s) + '\n\n> ' + p + 'mb privado | ' + p + 'mb publico')
         }
 
-        case 'ausente': case 'afk': case 'away': {
+        case 'ausente': case 'ausencia': case 'afk': case 'away': {
             const v = (args[0] || '').toLowerCase()
+            const scopeToggle = parseAwayScopeToggle(v, args[1])
+            if (scopeToggle) return reply(applyAwayScopeToggle(s, scopeToggle, p))
             if (!v) {
                 return reply(awayStatusText(s, p))
             }
@@ -1007,6 +1056,9 @@ export async function runMiniCommand(ctx, parsed) {
                 s.away.autoEnabled = true
                 saveDb()
                 return reply('⏱️ *Ausencia automática actualizada:* ' + s.away.autoMinutes + ' minuto(s) sin actividad.')
+            }
+            if (['grupo', 'group'].includes(v) && args[1] && parseOnOff(args[1]) !== null && parseOnOff(args[1]) === true) {
+                return reply(applyAwayScopeToggle(s, { scope: 'groups', onoff: true }, p))
             }
             if (['grupo', 'group', 'aviso'].includes(v)) {
                 const target = String(args[1] || '').trim()
@@ -1429,6 +1481,8 @@ export async function handlePersonalAwayAutoReply({ conn, msg, from }) {
         if (!Object.keys(m).some(t => !NON_CONTENT_TYPES.has(t))) return false
 
         const isGroup = from.endsWith('@g.us')
+        if (!isGroup && !s.away.replyPrivate) return false
+        if (isGroup && !s.away.replyGroups) return false
         const senderRaw = isGroup ? [key.participant, key.participantAlt] : [from, key.remoteJidAlt]
         const senderIds = await collectIds(conn, senderRaw)
 
