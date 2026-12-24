@@ -21,7 +21,7 @@ const runtime = {
     axios: null,
     cooldownMs: DEFAULT_COOLDOWN_MS,
     aiTimeoutMs: 25000,
-    fastTimeoutMs: 8000,
+    fastTimeoutMs: 7000,
     providers: null,
     aiRetryDelayMs: 800,
     now: () => Date.now()
@@ -110,8 +110,10 @@ export function stripBotMentions(text, botIds, mentioned = []) {
 
 export function sanitizeKilluaReply(text) {
     let t = String(text || '')
+    t = t.replace(/,(?:\s*@\+?\d{8,})+(?=\s*[!?.;:]|\s*$)/g, '')
+    t = t.replace(/@\+?\d{8,}\s*,\s*/g, ', ')
     t = t.replace(/@\+?\d{8,}/g, '')
-    t = t.replace(/[ \t]{2,}/g, ' ').replace(/ +([,.!?¿¡])/g, '$1').trim()
+    t = t.replace(/[ \t]{2,}/g, ' ').replace(/ +([,.!?¿¡;:])/g, '$1').replace(/,\s*([!?;:])/g, '$1').replace(/,(?=\S)/g, ', ').replace(/^[,\s]+/, '').trim()
     return t
 }
 
@@ -304,6 +306,82 @@ function promptText(args) {
     return buildKilluaPromptLines(args).join('\n')
 }
 
+export const KILLUA_MAX_URL_LENGTH = 1800
+
+const FAA_BASE = 'https://api-faa.my.id/faa/'
+
+export function extractFaaText(data) {
+    if (typeof data === 'string') {
+        const t = data.trim()
+        if (!t || t.startsWith('<')) return ''
+        try { return extractFaaText(JSON.parse(t)) } catch { return '' }
+    }
+    if (!data || typeof data !== 'object') return ''
+    if (data.status === false) return ''
+    const r = data.result
+    let text = ''
+    if (typeof r === 'string') text = r
+    else if (r && typeof r === 'object') text = asText(r.response) || asText(r.message) || asText(r.text) || asText(r.answer)
+    if (!text) text = asText(data.response) || asText(data.message)
+    text = String(text || '').trim()
+    if (!text) return ''
+    if (/^not exist$/i.test(text)) return ''
+    const low = text.toLowerCase()
+    if (text.length < 160 && (low.startsWith('i encountered an error') || low.startsWith("i'm having a hard time fulfilling") || /rate limit|banned|too fast/.test(low))) return ''
+    return text
+}
+
+function killuaSystemText() {
+    return KILLUA_SYSTEM_PROMPT + ' Responde solo con el mensaje que Killua enviaría por WhatsApp, sin poner "Killua:" delante.'
+}
+
+function conversationLines(args, withSystem) {
+    const { history = [], userText, senderName = '', isGroup = false } = args
+    const lines = []
+    if (withSystem) lines.push('Instrucciones: ' + killuaSystemText())
+    if (isGroup) lines.push('Estás en un grupo de WhatsApp con varias personas; cada línea indica quién habló.')
+    if (history.length) {
+        lines.push('Conversación reciente:')
+        for (const h of history) lines.push((h.role === 'assistant' ? 'Killua' : (h.name || 'usuario')) + ': ' + h.content)
+    }
+    lines.push((senderName || 'usuario') + ': ' + userText)
+    lines.push('Killua:')
+    return lines
+}
+
+export function buildFaaUrl(path, params, args) {
+    const make = (a) => FAA_BASE + path + '?' + Object.entries(params(a)).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&')
+    let hist = Array.isArray(args.history) ? args.history.slice() : []
+    let url = make({ ...args, history: hist })
+    while (url.length > KILLUA_MAX_URL_LENGTH && hist.length) {
+        hist = hist.slice(1)
+        url = make({ ...args, history: hist })
+    }
+    if (url.length > KILLUA_MAX_URL_LENGTH) {
+        const over = url.length - KILLUA_MAX_URL_LENGTH
+        const shorter = String(args.userText || '').slice(0, Math.max(20, String(args.userText || '').length - over))
+        url = make({ ...args, history: [], userText: shorter })
+    }
+    return url
+}
+
+const faaTextOnly = (args) => ({ text: conversationLines(args, true).join('\n') })
+
+async function faaCall(path, params, args, timeoutMs) {
+    const url = buildFaaUrl(path, params, args)
+    const data = await getJsonAxiosThenFetch(url, timeoutMs)
+    const text = extractFaaText(data)
+    if (!text) throw new Error('Respuesta vacía o inválida de ' + path)
+    return text
+}
+
+const providerFaaPowerbrain = (args, t) => faaCall('powerbrain-ai', faaTextOnly, args, t)
+const providerFaaClaude = (args, t) => faaCall('claude-ai', faaTextOnly, args, t)
+const providerFaaGptPromt = (args, t) => faaCall('gpt-promt', (a) => ({ prompt: killuaSystemText(), text: conversationLines(a, false).join('\n') }), args, t)
+const providerFaaGemini = (args, t) => faaCall('gemini-ai', faaTextOnly, args, t)
+const providerFaaRealtime = (args, t) => faaCall('ai-realtime', faaTextOnly, args, t)
+const providerFaaAiPromt = (args, t) => faaCall('ai-promt', (a) => ({ prompt: killuaSystemText(), query: conversationLines(a, false).join('\n') }), args, t)
+
 async function providerStephanyGemini(args, timeoutMs) {
     const url = 'https://api.stephany.shop/ai/gemini?q=' + encodeURIComponent(promptText(args))
     const data = await getJsonAxiosThenFetch(url, timeoutMs)
@@ -329,8 +407,14 @@ async function providerXai(args, timeoutMs) {
 
 export const KILLUA_AI_PROVIDERS = [
     { name: 'xai-grok', tier: 1, needsKey: true, run: providerXai },
-    { name: 'brayanofc-chatgpt', tier: 1, run: providerBrayanChatGpt },
-    { name: 'stephany-gemini', tier: 2, run: providerStephanyGemini }
+    { name: 'faa-powerbrain', tier: 1, run: providerFaaPowerbrain },
+    { name: 'faa-claude', tier: 1, run: providerFaaClaude },
+    { name: 'faa-gpt-promt', tier: 1, run: providerFaaGptPromt },
+    { name: 'faa-gemini', tier: 2, run: providerFaaGemini },
+    { name: 'faa-ai-realtime', tier: 2, run: providerFaaRealtime },
+    { name: 'faa-ai-promt', tier: 2, run: providerFaaAiPromt },
+    { name: 'stephany-gemini', tier: 3, run: providerStephanyGemini },
+    { name: 'brayanofc-chatgpt', tier: 3, run: providerBrayanChatGpt }
 ]
 
 function activeProviders() {
@@ -361,7 +445,7 @@ export async function askKilluaAi(args) {
     const a = { history, userText, senderName, isGroup }
     if (typeof runtime.askAi === 'function') return runtime.askAi(a)
     const providers = activeProviders()
-    const fastTimeout = Number.isFinite(runtime.fastTimeoutMs) ? runtime.fastTimeoutMs : 8000
+    const fastTimeout = Number.isFinite(runtime.fastTimeoutMs) ? runtime.fastTimeoutMs : 7000
     const slowTimeout = Number.isFinite(runtime.aiTimeoutMs) ? runtime.aiTimeoutMs : 25000
     const tiers = [...new Set(providers.map(p => p.tier ?? 1))].sort((x, y) => x - y)
     const errors = []
