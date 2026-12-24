@@ -44,6 +44,7 @@ import printLog from './src/sistema/consola.js'
 import { handleGroupParticipants } from './src/sistema/events.js'
 import { isBlockedByMiniBotMode } from './src/sistema/minibot.js'
 import { autoStartPersonalSession } from './src/sistema/minibot-session.js'
+import { handleKilluaAiMessage } from './src/sistema/killua-ai.js'
 global.handleGroupParticipants = handleGroupParticipants
 import readline from 'readline'
 import qrcode from 'qrcode'
@@ -804,6 +805,8 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
                     break
             }
         }
+
+        await handleKilluaAiMessage({ conn, msg, from, isGroup, isOwner, sender: realSender, pushName, customPrefix })
     } catch (err) {
         console.error('Error en processMessage:', err)
     }
