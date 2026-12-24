@@ -491,6 +491,35 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
     if (!from) return
     const isGroup = from.endsWith('@g.us')
 
+    try {
+        if (msg.message && msg.key.id) {
+            const voWrappers = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage']
+            const voTipos = ['imageMessage', 'videoMessage', 'audioMessage']
+            let voCur = msg.message
+            let voDentro = false
+            let voTipo = null
+            for (let i = 0; i < 8 && voCur && typeof voCur === 'object'; i++) {
+                voTipo = voTipos.find(t => voCur[t])
+                if (voTipo) break
+                const w = voWrappers.find(k => voCur[k]?.message)
+                if (!w) break
+                if (w.startsWith('viewOnceMessage')) voDentro = true
+                voCur = voCur[w].message
+            }
+            const voMedia = voTipo ? voCur[voTipo] : null
+            if (voMedia && (voDentro || voMedia.viewOnce === true) && voMedia.mediaKey?.length && (voMedia.directPath || voMedia.url)) {
+                if (!global.viewOnceMedia) global.viewOnceMedia = new Map()
+                global.viewOnceMedia.set(msg.key.id, { tipo: voTipo, media: voMedia, at: Date.now() })
+                if (global.viewOnceMedia.size > 500) {
+                    const limite = Date.now() - 24 * 60 * 60 * 1000
+                    for (const [k, v] of global.viewOnceMedia) {
+                        if (v.at < limite || global.viewOnceMedia.size > 500) global.viewOnceMedia.delete(k)
+                    }
+                }
+            }
+        }
+    } catch {}
+
     if (isGroup && global.db?.data?.chats?.[from]?.primaryBot) {
         const iAmPrimary = await isPrimaryBotForGroup(conn, from)
         if (!iAmPrimary) {
