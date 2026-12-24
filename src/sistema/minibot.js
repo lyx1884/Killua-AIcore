@@ -860,40 +860,136 @@ async function defaultOwnerNumber(conn, ctx) {
     return ''
 }
 
-// Grupos destino para avisos: registrados en la DB + grupos en vivo del bot principal (sin duplicados)
-async function broadcastGroupTargets() {
-    const set = new Set(groupEntries())
-    const main = global.mainConn
+// ------------------------------------------------------------
+// Grupos: lista EN VIVO del bot principal (groupFetchAllParticipating).
+// database.json guarda grupos históricos (incluidos los que el bot ya dejó),
+// así que solo se usa como respaldo si la consulta en vivo no está disponible o falla.
+// ------------------------------------------------------------
+function dbGroupName(jid) {
+    const c = global.db?.data?.chats?.[jid] || {}
+    return c.name || c.subject || ''
+}
+
+function dbGroupList() {
+    return groupEntries().map(id => {
+        const c = global.db?.data?.chats?.[id] || {}
+        return {
+            id,
+            subject: c.name || c.subject || '',
+            announce: !!c.announce,
+            participants: Array.isArray(c.participants) ? c.participants : null,
+            live: false
+        }
+    }).sort((a, b) => a.id.localeCompare(b.id))
+}
+
+export async function fetchLiveGroups(mainConn = global.mainConn) {
+    const main = mainConn
     if (typeof main?.groupFetchAllParticipating === 'function') {
         try {
             const live = await Promise.race([
                 main.groupFetchAllParticipating(),
                 new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
             ])
-            for (const id of Object.keys(live || {})) {
-                if (id.endsWith('@g.us')) set.add(id)
+            if (live && typeof live === 'object') {
+                const list = []
+                const seen = new Set()
+                for (const [key, meta] of Object.entries(live)) {
+                    const id = String((meta && typeof meta === 'object' && meta.id) || key)
+                    if (!id.endsWith('@g.us') || seen.has(id)) continue
+                    seen.add(id)
+                    const m = meta && typeof meta === 'object' ? meta : {}
+                    list.push({
+                        id,
+                        subject: m.subject || dbGroupName(id) || '',
+                        announce: !!m.announce,
+                        participants: Array.isArray(m.participants) ? m.participants : null,
+                        live: true
+                    })
+                }
+                list.sort((a, b) => a.id.localeCompare(b.id))
+                return list
             }
         } catch {}
     }
-    return [...set].sort()
+    return dbGroupList()
+}
+
+// ¿El bot principal es admin (o superadmin) del grupo según sus participantes?
+// Devuelve true / false, o null si no se puede saber (sin lista de participantes).
+async function botAdminState(main, participants) {
+    if (!Array.isArray(participants) || !participants.length) return null
+    const self = await collectIds(main, [...botSelfIds(main)])
+    if (!self.size) return null
+    const selfUsers = new Set([...self].map(x => x.split('@')[0]).filter(Boolean))
+    for (const p of participants) {
+        if (!p) continue
+        const ids = (typeof p === 'string' ? [p] : [p.id, p.lid, p.phoneNumber, p.jid, p.participant]).filter(Boolean).map(normalizeJid)
+        const mine = ids.some(x => self.has(x) || selfUsers.has(x.split('@')[0]))
+        if (!mine) continue
+        if (typeof p === 'string') return false
+        return p.admin === 'admin' || p.admin === 'superadmin' || p.isAdmin === true || p.isSuperAdmin === true
+    }
+    return false
+}
+
+function isForbiddenError(e) {
+    const msg = String(e?.message || e || '')
+    const code = e?.output?.statusCode ?? e?.statusCode ?? e?.data
+    return /forbidden/i.test(msg) || code === 403 || /\b403\b/.test(msg)
+}
+
+function groupLabel(g) {
+    return (g && (g.subject || dbGroupName(g.id))) || (g?.id ? g.id : 'grupo desconocido')
+}
+
+// Motivo claro cuando falla el envío a un grupo
+async function sendFailureReason(main, g, e) {
+    if (!isForbiddenError(e)) return String(e?.message || e)
+    let announce = !!g.announce
+    let participants = g.participants
+    if ((!announce || !participants) && typeof main?.groupMetadata === 'function') {
+        try {
+            const meta = await Promise.race([
+                main.groupMetadata(g.id),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+            ])
+            if (meta) {
+                announce = announce || !!meta.announce
+                if (!participants && Array.isArray(meta.participants)) participants = meta.participants
+                if (!g.subject && meta.subject) g.subject = meta.subject
+            }
+        } catch {}
+    }
+    if (announce) {
+        const admin = await botAdminState(main, participants)
+        if (admin !== true) return 'cerrado (solo admins, el bot no es admin)'
+    }
+    return 'sin permiso / solo admins'
 }
 
 async function broadcastNotice(reply, text, p) {
     if (!text) return reply('> Escribe el aviso: *' + p + 'mb grupos all <texto>* o *' + p + 'mb aviso all <texto>*')
-    const targets = await broadcastGroupTargets()
-    if (!targets.length) return reply('> `No hay grupos para enviar el aviso.`')
     const sender = global.mainConn?.user ? global.mainConn : null
     if (!sender) return reply('> `El bot principal no está conectado.`')
+    const targets = await fetchLiveGroups(sender)
+    if (!targets.length) return reply('> `No hay grupos para enviar el aviso.`')
     const delay = Number.isFinite(runtime.broadcastDelay) ? Math.max(0, runtime.broadcastDelay) : 350
     let okCount = 0
     const failed = []
     for (let k = 0; k < targets.length; k++) {
         const g = targets[k]
+        // Grupo cerrado (solo admins) donde el bot no es admin: no se intenta, se informa con el nombre
+        if (g.announce && (await botAdminState(sender, g.participants)) === false) {
+            failed.push(groupLabel(g) + ' (cerrado (solo admins, el bot no es admin))')
+            continue
+        }
         try {
-            await sender.sendMessage(g, { text: '📢 *AVISO DEL OWNER*\n\n' + text })
+            await sender.sendMessage(g.id, { text: '📢 *AVISO DEL OWNER*\n\n' + text })
             okCount++
         } catch (e) {
-            failed.push(g + ' (' + (e?.message || e) + ')')
+            const reason = await sendFailureReason(sender, g, e)
+            failed.push(groupLabel(g) + ' (' + reason + ')')
         }
         if (delay > 0 && k < targets.length - 1) await new Promise(r => setTimeout(r, delay))
     }
@@ -1181,21 +1277,23 @@ async function runMiniCommandCore(ctx, parsed) {
             if (isAllToken(args[0])) {
                 return broadcastNotice(reply, tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim(), p)
             }
-            const groups = groupEntries()
-            if (!groups.length) return reply('> `No hay grupos registrados todavía.`')
+            const groupList = await fetchLiveGroups()
+            const groups = groupList.map(x => x.id)
+            if (!groups.length) return reply('> `No hay grupos todavía.`')
             const chats = global.db.data.chats
             const lines = []
             for (let i = 0; i < Math.min(groups.length, 60); i++) {
                 const g = groups[i]
                 const c = chats[g] || {}
-                lines.push('*[ ' + (i + 1) + ' ]* ' + (await groupName(conn, g)) + '\n┃ ' + g + '\n┃ Welcome: ' + (c.welcome ? '🟢' : '🔴') + ' · Bye: ' + (c.bye ? '🟢' : '🔴') + ' · Primario: ' + (c.primaryBot ? String(c.primaryBot).split('@')[0] : '—'))
+                lines.push('*[ ' + (i + 1) + ' ]* ' + (groupList[i].subject || await groupName(conn, g)) + '\n┃ ' + g + '\n┃ Welcome: ' + (c.welcome ? '🟢' : '🔴') + ' · Bye: ' + (c.bye ? '🟢' : '🔴') + ' · Primario: ' + (c.primaryBot ? String(c.primaryBot).split('@')[0] : '—'))
             }
             const more = groups.length > 60 ? '\n… y ' + (groups.length - 60) + ' más' : ''
             return reply('👥 *Grupos (' + groups.length + '):*\n\n' + lines.join('\n') + more + '\n\n> ' + p + 'mb grupo <nº> welcome|bye|primary on/off\n> ' + p + 'mb aviso <nº|all|jid@g.us> <texto>' + '\n> ' + p + 'mb grupos all <texto>')
         }
 
         case 'grupo': case 'group': {
-            const groups = groupEntries()
+            const groupList = await fetchLiveGroups()
+            const groups = groupList.map(x => x.id)
             const i = Number(args[0])
             const opt = (args[1] || '').toLowerCase()
             if (!Number.isInteger(i) || i < 1 || i > groups.length) return reply('> `Número de grupo inválido.` Usa *' + p + 'mb grupos* para ver la lista.')
@@ -1205,7 +1303,7 @@ async function runMiniCommandCore(ctx, parsed) {
             if (opt === 'welcome' || opt === 'bye') {
                 if (val === null) return reply(opt + ' en grupo ' + i + ': ' + (chat[opt] ? '🟢' : '🔴') + '\n> ' + p + 'mb grupo ' + i + ' ' + opt + ' on/off')
                 chat[opt] = val; saveDb()
-                return reply('✅ *' + opt + '* ' + (val ? 'activado 🟢' : 'desactivado 🔴') + ' en el grupo *[ ' + i + ' ]* ' + (await groupName(conn, g)))
+                return reply('✅ *' + opt + '* ' + (val ? 'activado 🟢' : 'desactivado 🔴') + ' en el grupo *[ ' + i + ' ]* ' + (groupList[i - 1].subject || await groupName(conn, g)))
             }
             if (['primary', 'primario', 'principal'].includes(opt)) {
                 if (val === null) return reply('Primario en grupo ' + i + ': ' + (chat.primaryBot || '—') + '\n> ' + p + 'mb grupo ' + i + ' primary on/off')
@@ -1226,7 +1324,8 @@ async function runMiniCommandCore(ctx, parsed) {
             if (isAllToken(args[0])) {
                 return broadcastNotice(reply, tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim(), p)
             }
-            const groups = groupEntries()
+            const groupList = await fetchLiveGroups()
+            const groups = groupList.map(x => x.id)
             const target = String(args[0] || '')
             const text = tailAfter(parsed, 3) ?? args.slice(1).join(' ').trim()
             let g = null
@@ -1238,7 +1337,7 @@ async function runMiniCommandCore(ctx, parsed) {
                 const i = Number(target)
                 if (!Number.isInteger(i) || i < 1 || i > groups.length) return reply('> `Número de grupo inválido.` Usa *' + p + 'mb grupos* para ver la lista, *' + p + 'mb aviso all <texto>* para todos o pega el ID del grupo (xxxx@g.us).')
                 g = groups[i - 1]
-                label = '*[ ' + i + ' ]* ' + (await groupName(conn, g))
+                label = '*[ ' + i + ' ]* ' + (groupList[i - 1].subject || await groupName(conn, g))
             }
             if (!text) return reply('> Escribe el aviso: *' + p + 'mb aviso ' + target + ' <texto>*')
             const sender = global.mainConn?.user ? global.mainConn : conn
@@ -1246,7 +1345,9 @@ async function runMiniCommandCore(ctx, parsed) {
                 await sender.sendMessage(g, { text: '📢 *AVISO DEL OWNER*\n\n' + text })
                 return reply('✅ Aviso enviado al grupo ' + label)
             } catch (e) {
-                return reply('❌ No pude enviar el aviso: ' + e.message)
+                const info = groupList.find(x => x.id === g) || { id: g, subject: (label && !label.startsWith('*[') ? label : ''), announce: false, participants: null }
+                const reason = await sendFailureReason(sender, info, e)
+                return reply('❌ No pude enviar el aviso a *' + groupLabel(info) + '*: ' + reason)
             }
         }
 
