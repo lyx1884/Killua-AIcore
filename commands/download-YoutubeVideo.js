@@ -50,47 +50,20 @@ case 'play2': {
 
         await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
 
-        try {
-            await conn.sendMessage(from, { 
-                image: { url: thumbnailUrl }, 
-                caption: encabezado,
-                contextInfo
-            }, { quoted: msg })
-        } catch (thumbErr) {
-            await conn.sendMessage(from, { text: encabezado, contextInfo }, { quoted: msg })
-        }
+        const { getYoutubeVideo } = await import('./src/sistema/youtube-dl.js')
+        const videoPromise = getYoutubeVideo(videoUrl)
 
-        const getVideoUrl = async () => {
-            const endpoints = [
-                `https://sylphyy.xyz/download/ytmp4?url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`,
-                `https://sylphyy.xyz/download/v2/ytmp4?url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`
-            ]
+        const infoPromise = conn.sendMessage(from, { 
+            image: { url: thumbnailUrl }, 
+            caption: encabezado,
+            contextInfo
+        }, { quoted: msg }).catch(() => conn.sendMessage(from, { text: encabezado, contextInfo }, { quoted: msg }).catch(() => {}))
 
-            for (const apiUrl of endpoints) {
-                try {
-                    const { data } = await axios.get(apiUrl, { timeout: 30000 })
-
-                    const candidate = data?.result?.dl_url
-                                   || data?.dl
-                                   || data?.data?.dl
-                                   || data?.result?.downloadUrl
-                                   || data?.url
-
-                    if (candidate && typeof candidate === 'string' && candidate.startsWith('http')) {
-                        return candidate
-                    }
-                } catch (e) {
-                    console.log(`Fallo en endpoint ${apiUrl}:`, e.message)
-                }
-            }
-
-            throw new Error('No se pudo obtener el video de ninguna API')
-        }
-
-        const downloadUrl = await getVideoUrl()
+        const video = await videoPromise
+        await infoPromise
 
         await conn.sendMessage(from, {
-            video: { url: downloadUrl },
+            video: video.buffer,
             mimetype: 'video/mp4',
             fileName: `${v.title}.mp4`,
             contextInfo

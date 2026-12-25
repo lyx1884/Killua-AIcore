@@ -3,13 +3,6 @@ case 'play': {
   const desc = 'ᴅᴇsᴄᴀʀɢᴀ ᴀᴜᴅɪᴏ ʏᴛ'
   if (!q) return reply('🌾 *Ingresa el nombre de la canción* `YouTube-Audio`')
 
-  const fs   = (await import('node:fs')).default
-  const path = (await import('node:path')).default
-  const os   = (await import('node:os')).default
-  const ffmpeg = (await import('fluent-ffmpeg')).default
-
-  let tmpFileIn, tmpFileOut
-
   try {
     await conn.sendMessage(from, { react: { text: '🔍', key: msg.key } })
 
@@ -31,8 +24,11 @@ case 'play': {
 *┗━━❏*`
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
-    
-    await conn.sendMessage(from, { 
+
+    const { getYoutubeAudio } = await import('./src/sistema/youtube-dl.js')
+    const audioPromise = getYoutubeAudio(videoUrl)
+
+    const infoPromise = conn.sendMessage(from, { 
       image: { url: v.thumbnail }, 
       caption: encabezado,
       contextInfo: {
@@ -44,58 +40,24 @@ case 'play': {
           serverMessageId: 100
         }
       }
-    }, { quoted: msg })
+    }, { quoted: msg }).catch(() => conn.sendMessage(from, { text: encabezado }, { quoted: msg }).catch(() => {}))
 
-    const apiUrl = `https://sylphyy.xyz/download/ytdl?mode=audio&url=${encodeURIComponent(videoUrl)}&api_key=${global.apikey}`
-    
-    const { data } = await axios.get(apiUrl, { timeout: 30000 })
-    const downloadUrl = data?.result?.dl_url
+    const audio = await audioPromise
+    await infoPromise
 
-    if (!downloadUrl) {
-      console.log('Respuesta de Sylphyy:', data)
-      throw new Error('La API no devolvió un enlace válido')
-    }
-    const audioRes = await axios.get(downloadUrl, {
-      responseType: 'arraybuffer',
-      timeout: 120000,
-      maxContentLength: 500 * 1024 * 1024
-    })
-    const buffer = Buffer.from(audioRes.data)
-
-    const uid = `${Date.now()}_${Math.random().toString(36).slice(2,8)}`
-    tmpFileIn  = path.join(os.tmpdir(), `${uid}.mp3`)
-    tmpFileOut = path.join(os.tmpdir(), `${uid}.m4a`)
-
-    fs.writeFileSync(tmpFileIn, buffer)
-
-    await new Promise((resolve, reject) => {
-      ffmpeg(tmpFileIn)
-        .toFormat('ipod')
-        .audioCodec('aac')
-        .audioBitrate(128)
-        .on('end', resolve)
-        .on('error', reject)
-        .save(tmpFileOut)
-    })
-
-    const finalBuffer = fs.readFileSync(tmpFileOut)
-    
     await conn.sendMessage(from, {
-      audio: finalBuffer,
-      mimetype: 'audio/mp4',
-      fileName: `${v.title}.m4a`,
+      audio: audio.buffer,
+      mimetype: audio.mimetype,
+      fileName: `${v.title}.${audio.ext}`,
       ptt: false
     }, { quoted: msg })
 
     await conn.sendMessage(from, { react: { text: '✅', key: msg.key } })
 
   } catch (e) {
-    console.error('Error en play:', e?.response?.status, e?.response?.data || e.message)
+    console.error('Error en play:', e?.message || e)
     await reply(`> ✐ Error al procesar:\n${e.message}`)
     await conn.sendMessage(from, { react: { text: '❌', key: msg.key } })
-  } finally {
-    try { tmpFileIn  && fs.unlinkSync(tmpFileIn)  } catch {}
-    try { tmpFileOut && fs.unlinkSync(tmpFileOut) } catch {}
   }
   break
 }
