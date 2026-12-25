@@ -128,6 +128,7 @@ function runFfmpeg(args) {
 }
 
 async function ensureVideoHasAudio(videoBuffer) {
+    fs.mkdirSync(os.tmpdir(), { recursive: true })
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'killua-yt-'))
     const videoPath = path.join(dir, 'video.mp4')
     try {

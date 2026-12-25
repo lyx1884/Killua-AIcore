@@ -63,16 +63,47 @@ case 's': {
         const userAuthor = customAuthor ? customAuthor.trim() : (targetUser?.stickerAuthor || global.dev)
 
         const stQuality = isVideo ? 20 : 50
-        const sticker = new Sticker(buffer, {
-            pack: userPack,
-            author: userAuthor,
-            type: StickerTypes.FULL,
-            categories: ['🤩', '🎉'],
-            quality: stQuality,
-            background: 'transparent'
-        })
-
-        const stickerBuffer = await sticker.toBuffer()
+        let stickerBuffer
+        try {
+            const { Sticker, StickerTypes } = await import('wa-sticker-formatter')
+            const sticker = new Sticker(buffer, {
+                pack: userPack,
+                author: userAuthor,
+                type: StickerTypes.FULL,
+                categories: ['🤩', '🎉'],
+                quality: stQuality,
+                background: 'transparent'
+            })
+            stickerBuffer = await sticker.toBuffer()
+        } catch {
+            const { mkdtemp, writeFile, readFile, rm, mkdir } = await import('fs/promises')
+            const { join } = await import('path')
+            const { tmpdir } = await import('os')
+            const { execFile } = await import('child_process')
+            const { promisify } = await import('util')
+            const ejecutar = promisify(execFile)
+            await mkdir(tmpdir(), { recursive: true })
+            const dir = await mkdtemp(join(tmpdir(), 'sticker-'))
+            try {
+                const input = join(dir, 'entrada')
+                const output = join(dir, 'sticker.webp')
+                await writeFile(input, buffer)
+                await ejecutar('ffmpeg', [
+                    '-nostdin', '-y', '-v', 'error',
+                    '-i', input,
+                    '-an',
+                    '-vf', 'scale=512:512:force_original_aspect_ratio=decrease:flags=bicubic,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1',
+                    ...(isVideo ? ['-t', '15', '-loop', '0', '-vsync', '0'] : ['-frames:v', '1']),
+                    '-c:v', 'libwebp',
+                    '-lossless', '0',
+                    '-q:v', String(stQuality),
+                    output
+                ], { timeout: 120000 })
+                stickerBuffer = await readFile(output)
+            } finally {
+                await rm(dir, { recursive: true, force: true }).catch(() => {})
+            }
+        }
         await conn.sendMessage(from, { sticker: stickerBuffer }, { quoted: msg })
 
     } catch (e) {

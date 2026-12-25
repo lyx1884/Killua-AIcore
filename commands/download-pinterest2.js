@@ -56,6 +56,7 @@ case 'pin2': {
 
     if (!urls.length) throw new Error('No se encontró el video en el pin.')
 
+    await fs.mkdir(os.tmpdir(), { recursive: true })
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pin-'))
     const out = path.join(dir, 'video.mp4')
 

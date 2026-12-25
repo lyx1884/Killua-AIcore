@@ -6,8 +6,7 @@
  # ------------√ ×------------
 */
 
-// index pedorro
-process.env.TMPDIR = './temp'
+import { ensureTempDir } from './src/sistema/preparar-entorno.js'
 
 import {
     makeWASocket,
@@ -40,7 +39,6 @@ import * as cheerio from 'cheerio'
 import { exec } from 'child_process'
 import { promisify } from 'util'
 import yts from 'yt-search'
-import { Sticker, StickerTypes } from 'wa-sticker-formatter'
 import printLog from './src/sistema/consola.js'
 import { handleGroupParticipants } from './src/sistema/events.js'
 import { isBlockedByMiniBotMode } from './src/sistema/mini-wa.js'
@@ -446,6 +444,8 @@ const cleanTmp = () => {
     })
 }
 
+ensureTempDir()
+cleanTmp()
 setInterval(cleanTmp, 5 * 60 * 1000)
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout })

@@ -30,6 +30,7 @@ case 'backup': {
     const num = global.backupCount
     const root = process.cwd()
     const tarName = `backup#${num}-${global.botName || 'Killua'}.tar.gz`
+    fs.mkdirSync(os.tmpdir(), { recursive: true })
     const tarPath = path.join(os.tmpdir(), tarName)
 
     await exec('git', ['archive', '--format=tar.gz', '-o', tarPath, 'HEAD'], {
