@@ -77,6 +77,48 @@ npm install
 npm run termux
 ```
 
+## ✦ Cambiar el prefijo en Termux
+
+El prefijo por defecto es `.`
+
+Para cambiarlo de forma interactiva:
+
+```bash
+npm run prefix
+```
+
+Escribe el nuevo prefijo, por ejemplo `!`, `#` o `/`. Para usar varios, sepáralos con espacio, por ejemplo `! #`. Escribe `default` para volver a `.`
+
+También puedes cambiarlo en una sola línea:
+
+```bash
+npm run prefix -- "!"
+```
+
+```bash
+npm run prefix -- "! #"
+```
+
+```bash
+npm run prefix -- default
+```
+
+Otra opción es poner el prefijo en el archivo `.env`:
+
+```bash
+BOT_PREFIX=!
+```
+
+Si `.env` todavía no existe:
+
+```bash
+cp .env.example .env
+```
+
+Después reinicia el bot con `npm run termux`.
+
+Desde WhatsApp, el owner puede seguir usando `.setprefix` en privado para el prefijo general, o `.setprefix` dentro de un grupo para cambiar solo ese grupo.
+
 En un servidor, o en un teléfono con mucha RAM, también puedes usar:
 
 ```bash

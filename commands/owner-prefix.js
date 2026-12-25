@@ -69,6 +69,18 @@ case 'setprefix': {
 
     fs.writeFileSync(configPath, configContent)
     global.prefix = prefixesArray
+    try {
+        const { pathToFileURL } = await import('url')
+        const { validatePrefixInput, writeEnvPrefix, clearEnvPrefix } = await import(pathToFileURL(join(__dirname, 'src/sistema/prefix-termux.js')).href)
+        const checked = validatePrefixInput(prefixesArray.join(' '))
+        if (checked.ok && !checked.reset) {
+            writeEnvPrefix(checked.prefixes)
+            process.env.BOT_PREFIX = checked.prefixes.join(' ')
+        } else {
+            clearEnvPrefix()
+            delete process.env.BOT_PREFIX
+        }
+    } catch {}
     reply(responseMessage)
     break
 }
