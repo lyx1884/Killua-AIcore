@@ -142,8 +142,7 @@ case 'godmode': {
             break
         }
         const caption = E.buildProfileCaption(targetEco, tm.tag)
-        const avatarUrl = await E.profileAvatarUrl(conn, tm.jid)
-        await E.sendProfileCard(conn, from, msg, caption, [tm.jid], avatarUrl)
+        await E.sendProfileCard(conn, from, msg, caption, [tm.jid])
         break
     }
 
