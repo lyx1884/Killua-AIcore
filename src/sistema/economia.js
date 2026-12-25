@@ -380,7 +380,7 @@ export function syncCoin(userKey) {
 export function registerProfile(userKey, name) {
     const users = ensureDb()
     const key = normJid(userKey)
-    const cleanName = String(name || 'Usuario').replace(/[\r\n*_`~]/g, '').trim().slice(0, 28) || 'Usuario'
+    const cleanName = sanitizeDisplayName(name) || 'Usuario'
     if (!users[key] || typeof users[key] !== 'object') {
         users[key] = {
             name: cleanName,
@@ -646,4 +646,111 @@ export function activeBuffsList(eco) {
     if ((eco.buffs?.luckUntil || 0) > now) list.push('🍀 Suerte (' + formatDuration(eco.buffs.luckUntil - now) + ')')
     if ((eco.buffs?.xpUntil || 0) > now) list.push('⚡ XP x2 (' + formatDuration(eco.buffs.xpUntil - now) + ')')
     return list
+}
+
+export const DEFAULT_AVATAR = 'https://cdn.ryuzei.xyz/files/ut77qjd.jpeg'
+
+export function sanitizeDisplayName(name) {
+    const cleaned = String(name || '')
+        .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFFF0-\uFFFF\u2800\u3164]/g, '')
+        .replace(/[\r\n*_`~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 22)
+    return cleaned
+}
+
+export function formatCompactDuration(ms) {
+    const totalSec = Math.max(1, Math.ceil((Number(ms) || 0) / 1000))
+    const d = Math.floor(totalSec / 86400)
+    const h = Math.floor((totalSec % 86400) / 3600)
+    const m = Math.floor((totalSec % 3600) / 60)
+    if (d) return d + 'd' + (h ? ' ' + h + 'h' : '')
+    if (h) return h + 'h' + (m ? ' ' + m + 'm' : '')
+    if (m) return m + 'm'
+    return totalSec + 's'
+}
+
+export function formatNumber(n) {
+    return Math.max(0, Math.floor(Number(n) || 0)).toLocaleString('en-US')
+}
+
+export function profileXpBar(xp, needed, size = 8) {
+    const ratio = needed > 0 ? Math.max(0, Math.min(1, xp / needed)) : 1
+    const filled = Math.round(ratio * size)
+    return '▰'.repeat(filled) + '▱'.repeat(Math.max(0, size - filled)) + ' ' + Math.round(ratio * 100) + '%'
+}
+
+export function profileBuffLines(eco) {
+    const now = Date.now()
+    const list = []
+    if ((eco.buffs?.shieldUntil || 0) > now) list.push('🛡️ Escudo · ' + formatCompactDuration(eco.buffs.shieldUntil - now))
+    if ((eco.buffs?.luckUntil || 0) > now) list.push('🍀 Suerte · ' + formatCompactDuration(eco.buffs.luckUntil - now))
+    if ((eco.buffs?.xpUntil || 0) > now) list.push('⚡ XP x2 · ' + formatCompactDuration(eco.buffs.xpUntil - now))
+    return list
+}
+
+export function buildProfileCaption(eco, mentionTag) {
+    const name = sanitizeDisplayName(eco.name)
+    const level = Math.max(1, Math.floor(Number(eco.level) || 1))
+    const maxed = level >= MAX_LEVEL
+    const needed = xpNeededFor(level)
+    const bar = maxed ? profileXpBar(1, 1) : profileXpBar(eco.xp, needed)
+    const xpLabel = maxed ? 'XP MAX' : 'XP ' + Math.max(0, Math.floor(Number(eco.xp) || 0)) + '/' + needed
+    const userLines = [
+        '│ 👤 ' + mentionTag,
+    ]
+    if (name) userLines.push('│ 🏷️ ' + name)
+    userLines.push('│ 🏅 ' + rankForLevel(level))
+    userLines.push('│ ⭐ Nivel ' + level + ' · ' + xpLabel)
+    userLines.push('│ ' + bar)
+
+    const blocks = [
+        '*✦ 𝓟𝓮𝓻𝓯𝓲𝓵 𝓚𝓲𝓵𝓵𝓾𝓪 ✦*',
+        '',
+        '╭─「 *Usuario* 」',
+        ...userLines,
+        '╰───────────',
+        '',
+        '╭─「 *Economía* 」',
+        '│ ⚡ Cartera: ' + formatNumber(eco.wallet),
+        '│ 🏦 Banco: ' + formatNumber(eco.bank),
+        '│ 💎 Total: ' + formatNumber((eco.wallet || 0) + (eco.bank || 0)) + ' Zeni',
+        '╰───────────',
+        '',
+        '╭─「 *Actividad* 」',
+        '│ 🎒 Objetos: ' + itemCount(eco),
+        '│ ⚔️ Duelos: ' + (eco.wins || 0) + 'W / ' + (eco.losses || 0) + 'L',
+        '│ 🔥 Racha: ' + (eco.streak || 0) + ((eco.streak || 0) === 1 ? ' día' : ' días'),
+        '│ 📅 Registro: ' + formatDate(eco.registeredAt),
+        '╰───────────'
+    ]
+    const buffs = profileBuffLines(eco)
+    if (buffs.length) {
+        blocks.push('', '╭─「 *Buffs Activos* 」')
+        for (const b of buffs) blocks.push('│ ' + b)
+        blocks.push('╰───────────')
+    }
+    return blocks.join('\n')
+}
+
+export async function profileAvatarUrl(conn, jid) {
+    const target = normJid(jid)
+    if (target) {
+        try {
+            const url = await conn.profilePictureUrl(target, 'image')
+            if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url
+        } catch {}
+    }
+    return DEFAULT_AVATAR
+}
+
+export async function sendProfileCard(conn, from, msg, text, mentions, avatarUrl) {
+    const cleanMentions = [...new Set((mentions || []).map(normJid).filter(j => j && j.includes('@')))]
+    if (avatarUrl) {
+        try {
+            return await conn.sendMessage(from, { image: { url: avatarUrl }, caption: String(text), mentions: cleanMentions }, { quoted: msg })
+        } catch {}
+    }
+    return conn.sendMessage(from, { text: String(text), mentions: cleanMentions }, { quoted: msg })
 }
