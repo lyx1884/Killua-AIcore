@@ -4,6 +4,7 @@ case 'pin': {
   if (!q) return reply('Ingresa lo que deseas buscar en Pinterest')
 
   await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
+  if (!String(global.apikey || '').trim()) return reply('> ✐ `SYLPHYY_API_KEY` *no está configurada en .env*')
 
   try {
     const res = await axios.get(`https://sylphyy.xyz/search/pinterest?q=${encodeURIComponent(q)}&api_key=${global.apikey}`, { timeout: 20000 })

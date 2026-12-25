@@ -9,3 +9,5 @@ restart.json
 *.log
 .env
 .env.local
+.env.*
+!.env.example

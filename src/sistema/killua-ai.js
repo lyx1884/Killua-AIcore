@@ -391,7 +391,7 @@ async function providerStephanyGemini(args, timeoutMs) {
 }
 
 async function providerBrayanChatGpt(args, timeoutMs) {
-    const key = String(global.apikey || 'KeyCore')
+    const key = String(global.apikey || '')
     const url = 'https://api.brayanofc.shop/ai/chatgpt?text=' + encodeURIComponent(promptText(args)) + '&key=' + encodeURIComponent(key)
     const data = await getJsonAxiosThenFetch(url, timeoutMs)
     const text = extractKilluaGeminiText(data)

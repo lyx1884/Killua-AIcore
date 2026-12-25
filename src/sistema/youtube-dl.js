@@ -96,12 +96,12 @@ async function firstValidMedia(apiUrls) {
 
 export async function getYoutubeAudio(videoUrl) {
     const encoded = encodeURIComponent(videoUrl)
-    const key = encodeURIComponent(global.apikey || '')
-    const media = await firstValidMedia([
-        SYLPHYY + '/download/ytdl?mode=audio&url=' + encoded + '&api_key=' + key,
-        STEPHANY + '/dl/ytaudio?url=' + encoded,
-        STEPHANY + '/dl/ytmp3?url=' + encoded
-    ])
+    const rawKey = String(global.apikey || '').trim()
+    const key = encodeURIComponent(rawKey)
+    const audioApis = []
+    if (rawKey) audioApis.push(SYLPHYY + '/download/ytdl?mode=audio&url=' + encoded + '&api_key=' + key)
+    audioApis.push(STEPHANY + '/dl/ytaudio?url=' + encoded, STEPHANY + '/dl/ytmp3?url=' + encoded)
+    const media = await firstValidMedia(audioApis)
     if (media.kind === 'mp3') return { buffer: media.buffer, mimetype: 'audio/mpeg', ext: 'mp3', source: media.apiUrl }
     if (media.kind === 'ogg') return { buffer: media.buffer, mimetype: 'audio/ogg', ext: 'ogg', source: media.apiUrl }
     return { buffer: media.buffer, mimetype: 'audio/mp4', ext: 'm4a', source: media.apiUrl }
@@ -151,11 +151,12 @@ async function muxAudio(videoPath, dir, audioBuffer) {
 
 export async function getYoutubeVideo(videoUrl) {
     const encoded = encodeURIComponent(videoUrl)
-    const key = encodeURIComponent(global.apikey || '')
-    const primary = [
+    const rawKey = String(global.apikey || '').trim()
+    const key = encodeURIComponent(rawKey)
+    const primary = rawKey ? [
         SYLPHYY + '/download/ytmp4?url=' + encoded + '&api_key=' + key,
         SYLPHYY + '/download/v2/ytmp4?url=' + encoded + '&api_key=' + key
-    ]
+    ] : []
     try {
         const media = await firstValidMedia(primary)
         if (media.kind !== 'mp4') throw new Error('El archivo no es un video MP4')

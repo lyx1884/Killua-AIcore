@@ -35,4 +35,22 @@ export function ensureTempDir() {
     return dir
 }
 
+export function loadEnvFile(file = path.join(ROOT, '.env')) {
+    if (!fs.existsSync(file)) return
+    const text = fs.readFileSync(file, 'utf8')
+    for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim()
+        if (!line || line.startsWith('#')) continue
+        const idx = line.indexOf('=')
+        if (idx <= 0) continue
+        let key = line.slice(0, idx).trim()
+        if (key.startsWith('export ')) key = key.slice(7).trim()
+        if (!key) continue
+        let value = line.slice(idx + 1).trim()
+        if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1)
+        if (process.env[key] === undefined) process.env[key] = value
+    }
+}
+
+loadEnvFile()
 ensureTempDir()

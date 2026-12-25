@@ -8,8 +8,8 @@ case 'twitter': {
   const UA = 'Mozilla/5.0 (Linux; Android 11; moto g(9) play Build/RPXS31.Q2-58-17-7-3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/159.0.8154.107 Mobile Safari/537.36'
   const API = 'https://api.x.com/graphql'
 
-  const X_AUTH_TOKEN = 'd7cc8361b1518362f018340c3ca41a1506e12888'
-  const X_CT0 = '7a393716b7cf80431b5b3b61e0feccbb22edc2dc5bbc8dad537fb096f1ba7be87e87b2b6555c56b9e40f947661fd1a45512ae8ee14d0e915ee25b759e523de01e11b6b708278bdde64826dfcd7613037'
+  const X_AUTH_TOKEN = process.env.X_AUTH_TOKEN || ''
+  const X_CT0 = process.env.X_CT0 || ''
 
   const Q_QUERY = {
     tweet: 'lW6kMcF1yNjv8SMFeku-3A/TweetResultByRestId',
