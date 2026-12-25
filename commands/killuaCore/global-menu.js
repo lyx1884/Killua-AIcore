@@ -3,7 +3,7 @@ case 'menu': {
     
     await conn.sendMessage(from, { react: { text: '⚡️', key: msg.key } })
 
-    const menuResult = menuContent(pushName, usedPrefix, global.botName, global.dev, false, body, senderNumber)
+    const menuResult = menuContent(pushName, usedPrefix, global.botName, global.dev, Boolean(conn?.isSubBot || conn?.isSocket), body, senderNumber)
 
     await conn.sendMessage(from, {
         video: getMenuVideo(),

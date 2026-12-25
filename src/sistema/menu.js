@@ -350,7 +350,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
 
     const tituloMenu = `👋🏻 *Hola ${pushName}* *Soy 𝗞𝗶𝗹𝗹𝘂𝗮-AI* *${saludoTexto}*\n\n`;
 
-    const botTypeStr = isSubBot ? 'SUB-BOT' : 'Killua-AI';
+    const botTypeStr = isSubBot ? 'Sub-Bot' : 'Bot Oficial';
 
     const encabezado = `*┏━━━━❏*
 ┃ *Tipo* » \`${botTypeStr}\`

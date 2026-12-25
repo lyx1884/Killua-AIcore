@@ -8,7 +8,7 @@
 
 import http from 'http'
 import crypto from 'crypto'
-import { assistant_accessSocket, codigosActivos, getSocketByNumber, setSocketPrefix } from './subcore.js'
+import { assistant_accessSocket, codigosActivos, getSocketByNumber, setSocketPrefix, getSubbotSessionsSnapshot, disconnectSubbotSession } from './subcore.js'
 
 const MAX_BODY_BYTES = 8 * 1024
 const IP_WINDOW_MS = 60 * 1000
@@ -252,8 +252,59 @@ async function handleRequest(req, res) {
             ok: true,
             service: 'Killua-AIcore',
             subbotApi: true,
-            connected: Boolean(global.mainConn?.user || global.conn?.user)
+            connected: Boolean(global.mainConn?.user || global.conn?.user),
+            activeSubbots: getSubbotSessionsSnapshot().summary.connected
         })
+    }
+
+    if (pathname === '/api/subbots') {
+        if (req.method !== 'GET') {
+            return sendJson(res, 405, { ok: false, error: 'Método no permitido.' }, { Allow: 'GET, OPTIONS' })
+        }
+        if (!tokenOk(req)) {
+            return sendJson(res, 401, { ok: false, error: 'No autorizado.' }, { 'WWW-Authenticate': 'Bearer' })
+        }
+        return sendJson(res, 200, { ok: true, ...getSubbotSessionsSnapshot() })
+    }
+
+    if (pathname === '/api/subbots/disconnect') {
+        if (req.method !== 'POST') {
+            return sendJson(res, 405, { ok: false, error: 'Método no permitido.' }, { Allow: 'POST, OPTIONS' })
+        }
+        if (!tokenOk(req)) {
+            return sendJson(res, 401, { ok: false, error: 'No autorizado.' }, { 'WWW-Authenticate': 'Bearer' })
+        }
+        let body
+        try {
+            body = await readBody(req)
+        } catch {
+            return sendJson(res, 400, { ok: false, error: 'No se pudo leer la solicitud.' })
+        }
+        if (body.tooBig) {
+            return sendJson(res, 413, { ok: false, error: 'La solicitud es demasiado grande.' })
+        }
+        let parsed = {}
+        if (body.raw && body.raw.trim()) {
+            try {
+                parsed = JSON.parse(body.raw)
+            } catch {
+                return sendJson(res, 400, { ok: false, error: 'El cuerpo debe ser JSON válido.' })
+            }
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return sendJson(res, 400, { ok: false, error: 'El cuerpo debe ser un objeto JSON.' })
+        }
+        const digits = String(parsed.phoneNumber ?? parsed.phone ?? parsed.number ?? '').replace(/\D/g, '')
+        if (!digits || digits.length < 8 || digits.length > 15) {
+            return sendJson(res, 400, { ok: false, error: 'Falta un número de WhatsApp válido.' })
+        }
+        try {
+            const result = await disconnectSubbotSession(digits)
+            return sendJson(res, 200, { ok: true, disconnected: Boolean(result?.disconnected), phoneNumber: digits })
+        } catch (e) {
+            console.error('[ SUBBOT API ] Error desconectando Sub-Bot:', e?.message || e)
+            return sendJson(res, 500, { ok: false, error: 'No se pudo desconectar el Sub-Bot.' })
+        }
     }
 
     if (pathname === '/api/subbot/code') {
