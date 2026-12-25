@@ -736,25 +736,21 @@ export function buildProfileCaption(eco, mentionTag) {
 
 export const KILLUA_PROFILE_IMAGES = [
     'https://upload.hackstorex.com/uploads/8fa7768033e55e7d6e324c56096698b1.jpg',
-    'https://cdn.nexylight.xyz/files/jh7j3j0t.jpeg',
     'https://cdn.nexylight.xyz/files/sq8pum.jpeg',
-    'https://cdn.ryuzei.xyz/files/ut77qjd.jpeg',
-    'https://safebooru.org/samples/605/sample_910f0832d96a85a5ff51aebfa24c91c4ed55e237.jpg',
-    'https://safebooru.org/images/3930/202119ce80d3b0f3e99d268d7f222ead7cbbcb3f.jpg',
-    'https://safebooru.org/images/344/03875cf1a6f79a7aa652ec71b0330c066ba4c723.jpg',
-    'https://safebooru.org/samples/598/sample_01034e954e4bf5458487b358a00e323354039fd3.jpg',
-    'https://safebooru.org/images/339/8acbe231afe1b679a18386159b8ac7d5d0d24f6a.jpg',
-    'https://safebooru.org/images/339/2c70d83181929b581a2871db0bdc3dde12ce441e.jpg',
-    'https://safebooru.org/images/3922/b942ab9a1043b4a8088dbe9751011bc91a4a5221.jpg',
-    'https://safebooru.org/samples/850/sample_45c8e5a9af62926fb1d03cf6e9b9cf5543b87c33.jpg',
-    'https://safebooru.org/samples/845/sample_c3135c3b2151cd30089ff3ceeb983808027d1a21.jpg',
-    'https://safebooru.org/images/1100/b7badc46f84a5e2767f324e105712669eab77861.jpg',
-    'https://safebooru.org/samples/1100/sample_8093f20086d6dc8839f347c26b1a29bf1124dc62.jpg',
-    'https://safebooru.org/samples/1354/sample_0bf7cf4f2f721ee7a3652ba7ff97c58b0d98df72.jpg',
-    'https://safebooru.org/samples/1354/sample_cae3742777a30e9ac8f980f29fd67f5d7ee11e91.jpg',
-    'https://safebooru.org/images/1607/a25b87dfd038d89d1e9625c1bf1d539b5b458ada.jpg',
-    'https://safebooru.org/samples/71/sample_9b51d186407d9e293a8158ee62be3ec3d1d83f7a.jpg',
-    'https://safebooru.org/samples/71/sample_edd9bd598273e8c822df600af6c29b0bce2de903.jpg'
+    'https://static.wikia.nocookie.net/hunterxhunter/images/b/bd/HxH2011_EP147_Killua_Portrait.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/d/dc/Killua_close_up.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/1/1d/KilluaLightning.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/a/ad/Killua%27s_godspeed_mode.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/b/b7/Killua_activating_Godspeed.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/d/d0/2011_EP119_Killua_Godspeed.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/3/3b/Killua_Godspeed_EP119_IMG1.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/0/08/Killua_Godspeed_EP119_IMG2.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/1/14/2011_EP142_ED_Card_Killua.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/2/24/118_Killua%27s_lethal_look.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/7/78/Killua_Zoldyck_HCE_Portrait.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/2/2f/Killua_Zoldyck_GI_Portrait.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/f/f5/2011_EP85_Killua_smiles_at_Gon.png/revision/latest?format=original',
+    'https://static.wikia.nocookie.net/hunterxhunter/images/c/c3/HxH2011_EP27_Killua_smiles_at_Gon.png/revision/latest?format=original'
 ]
 
 export function pickKilluaProfileImage(exclude = '') {
