@@ -104,6 +104,12 @@ case 'squirting':
         squirting: 'Eyaculación femenina'
     }
 
+    if (isGroup && !global.db.data.chats[from]?.nsfw) {
+        return reply(`*🔞 Los comandos NSFW están desactivados en este grupo.*
+
+> _Un administrador puede activarlos con_ *${usedPrefix}nsfw on*`)
+    }
+
     const accion = command
     const descripcion = acciones[accion]
 
