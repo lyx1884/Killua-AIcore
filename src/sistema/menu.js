@@ -112,6 +112,41 @@ const emojisCategorias = {
     'sockets': ''
 }
 
+const nsfwDesc = {
+        spank: 'ɴᴀʟɢᴀᴅᴀ',
+        undress: 'ᴇɴᴄᴜᴇʀᴀʀ',
+        yuri: 'ᴛɪᴊᴇʀᴀs',
+        sixnine: 'ʜᴀᴄᴇʀ ᴜɴ 69',
+        anal: 'ᴀɴᴀʟ',
+        fuck: 'ᴄᴏɢᴇʀ',
+        cummouth: 'ᴄᴏʀʀɪᴅᴀ ᴇɴ ʙᴏᴄᴀ',
+        suckboobs: 'ᴄʜᴜᴘᴀʀ ᴛᴇᴛᴀs',
+        cumshot: 'ᴄᴏʀʀɪᴅᴀ',
+        lickpussy: 'ʟᴀᴍᴇʀ ᴜɴ ᴄᴏñᴏ',
+        lickdick: 'ʟᴀᴍᴇʀ ᴘᴏʟʟᴀ',
+        lickass: 'ʟᴀᴍᴇʀ ᴄᴜʟᴏ',
+        handjob: 'ᴘᴀᴊᴀ ᴍᴀɴᴜᴀʟ',
+        grope: 'ɴᴀʟɢᴀs',
+        cum: 'ᴄᴏʀʀɪᴅᴀ sᴏʙʀᴇ ᴀʟɢᴜɪᴇɴ',
+        fingering: 'ᴅᴇᴅᴇᴀʀ',
+        creampie: 'ᴄᴏʀʀɪᴅᴀ ɪɴᴛᴇʀɴᴀ',
+        facesitting: 'sᴇɴᴛᴀʀsᴇ ᴇɴ ʟᴀ ᴄᴀʀᴀ',
+        futanari: 'ꜰᴜᴛᴀɴᴀʀɪ',
+        pegging: 'ᴘᴇɴᴇᴛʀᴀᴄɪóɴ ᴄᴏɴ ᴀʀɴés',
+        bondage: 'ᴀᴛᴀᴅᴜʀᴀs ᴇʀóᴛɪᴄᴀs',
+        deepthroat: 'ɢᴀʀɢᴀɴᴛᴀ ᴘʀᴏꜰᴜɴᴅᴀ',
+        thighjob: 'sᴇxᴏ ᴇɴᴛʀᴇ ᴍᴜsʟᴏs',
+        yaoi: 'ʏᴀᴏɪ',
+        bukkake: 'ᴇʏᴀᴄᴜʟᴀᴄɪóɴ ᴍúʟᴛɪᴘʟᴇ',
+        orgy: 'ᴏʀɢíᴀ',
+        grabboobs: 'ᴛᴇᴛᴀs',
+        blowjob: 'ᴍᴀᴍᴀʀ',
+        boobjob: 'ʀᴜsᴀ',
+        fap: 'ᴘᴀᴊᴀ',
+        footjob: 'ᴘᴀᴊᴀ ᴄᴏɴ ʟᴏs ᴘɪᴇs',
+        squirting: 'ᴇʏᴀᴄᴜʟᴀᴄɪóɴ ꜰᴇᴍᴇɴɪɴᴀ'
+    }
+
 const animeDesc = {
     angry: 'ᴇɴᴏᴊᴀᴅᴏ',
     bath: 'ʙᴀñᴀʀsᴇ',
@@ -339,6 +374,8 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
             for (const cmd of sortedCommands) {
                 const desc = (catMapeada === 'anime' && animeDesc[cmd.name])
                     ? animeDesc[cmd.name]
+                    : (catMapeada === 'nsfw' && nsfwDesc[cmd.name])
+                    ? nsfwDesc[cmd.name]
                     : (cmd.desc || 'Comando disponible')
 
                 comandosLista.push(`*ര* \`${usedPrefix}${cmd.name}\` » *${desc}*`);
