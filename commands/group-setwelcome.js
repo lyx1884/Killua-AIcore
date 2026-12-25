@@ -28,9 +28,15 @@ case 'setwelcome': {
         global.db.data.chats[from] = chat
     }
 
+    if (['reset', 'default', 'quitar', 'reiniciar'].includes(text.trim().toLowerCase())) {
+        delete chat.sWelcome
+        await global.db.write()
+        return reply('*La frase de bienvenida de este grupo volvió a la predeterminada* `🟢`\n> Solo cambia en este grupo.')
+    }
+
     chat.sWelcome = text
     await global.db.write()
-    reply('*Frase de bienvenida actualizada correctamente* `🟢`')
+    reply('*Frase de bienvenida de este grupo actualizada correctamente* `🟢`\n> Solo cambia en este grupo. Los demás grupos siguen igual.\n> Para volver a la frase predeterminada usa *' + usedPrefix + command + ' reset*')
 
     const _v = (x) => x
     _v(desc)
