@@ -33,61 +33,11 @@
 
 ---
 
-## ✦ Funciones y categorías
+## ✦ Sobre Killua-Wa
 
-<details>
-<summary><b>📥 Descargas</b></summary>
+Killua-Wa organiza sus comandos con un sistema propio de `case` individuales. Cada comando vive en su propio bloque, sin alias duplicados, así que el bot carga ligero, se mantiene ordenado y es fácil de ampliar sin mezclar funciones.
 
-- YouTube audio y video, con respaldo si la fuente principal falla.
-- TikTok, Instagram, Facebook, Twitter, Spotify y Pinterest.
-
-</details>
-
-<details>
-<summary><b>🤖 IA con MayAPI</b></summary>
-
-- DeepSeek, Nova Lite, Nova Micro y TinyLlama.
-- Ajedrez contra la IA, con el tablero en imagen.
-
-</details>
-
-<details>
-<summary><b>🎭 Reacciones anime</b></summary>
-
-- Reacciones anime para interactuar en el chat.
-
-</details>
-
-<details>
-<summary><b>🔞 NSFW con control por grupo</b></summary>
-
-- Reacciones NSFW.
-- Se activan o desactivan por grupo con `.nsfw on` y `.nsfw off`.
-
-</details>
-
-<details>
-<summary><b>👥 Administración de grupos</b></summary>
-
-- Antilink, bienvenidas, despedidas, advertencias y admins.
-- Apertura, cierre, etiquetas y control de participantes.
-
-</details>
-
-<details>
-<summary><b>🧩 Sub-Bots</b></summary>
-
-- Vinculación de Sub-Bots con código.
-- Lista de sockets activos.
-
-</details>
-
-<details>
-<summary><b>🩷 Stickers</b></summary>
-
-- Stickers desde imagen, video o audio.
-
-</details>
+La velocidad y la estabilidad son parte de ese diseño: usa caché de metadatos de grupos, un menú optimizado y descargas rápidas con respaldo automático cuando una fuente falla. Las reacciones y los envíos se preparan en paralelo y evitan escribir archivos temporales de más. Además incluye Sub-Bots, administración de grupos con bienvenidas, antilink y control NSFW por grupo, descargas, IA, reacciones y stickers, y está listo para correr en Termux, en servidores Linux y en paneles Pterodactyl.
 
 ---
 
