@@ -54,7 +54,7 @@ pkg update && pkg upgrade -y
 ```
 
 ```bash
-pkg install -y git nodejs ffmpeg imagemagick libwebp
+pkg install -y nodejs-lts git python clang make pkg-config libvips ffmpeg libwebp imagemagick
 ```
 
 ```bash
@@ -63,6 +63,10 @@ git clone https://github.com/lyx1884/Killua-AIcore.git
 
 ```bash
 cd Killua-AIcore
+```
+
+```bash
+export GYP_DEFINES="android_ndk_path=''"
 ```
 
 ```bash
