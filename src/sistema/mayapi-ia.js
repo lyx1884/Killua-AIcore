@@ -92,6 +92,7 @@ export async function downloadMediaBuffer(url, timeoutMs = 20000) {
 export async function runMayApiCommand(command, input) {
     const spec = MAYAPI_COMMANDS[command]
     if (!spec) throw new Error('Comando de IA no disponible')
+    if (spec.kind !== 'chess' && !apiKey()) throw new Error('MAY_API_KEY no está configurada en .env')
 
     if (spec.kind === 'chess') {
         const data = await fetchJson(spec.endpoint, { sessionId: input.sessionId, move: input.move, level: input.level }, 20000)

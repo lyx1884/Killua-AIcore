@@ -9,6 +9,7 @@ case 'tiktok2': {
     if (!isUrl) return reply('*Ingresa un enlace válido de TikTok*')
 
     await conn.sendMessage(from, { react: { text: '🕔', key: msg.key } })
+    if (!String(global.apikey || '').trim()) return reply('> ✐ `SYLPHYY_API_KEY` *no está configurada en .env*')
 
     try {
         const apiUrl = `https://sylphyy.xyz/download/tiktok?url=${encodeURIComponent(q)}&api_key=${global.apikey}`

@@ -111,6 +111,17 @@ Si Android cierra Termux en segundo plano, desactiva la optimización de baterí
 
 ---
 
+
+### Claves de las APIs
+
+Copia el archivo de ejemplo y coloca tus claves. No subas `.env` al repositorio.
+
+```bash
+cp .env.example .env
+```
+
+En `.env` completa `SYLPHYY_API_KEY` y `MAY_API_KEY`. En Pterodactyl puedes definir esas mismas variables en la pestaña de inicio o variables del servidor.
+
 ## ✦ Instalación en servidor o panel
 
 <details>
@@ -191,14 +202,6 @@ Después reinicia el bot desde el panel.
   </a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/lyx1884">@lyx1884</a> ·
-  <a href="https://github.com/ZZAWVMODS">@ZZAWVMODS</a> ·
-  <a href="https://github.com/BrayanOFC-Li">@BrayanOFC-Li</a> ·
-  <a href="https://github.com/DuarteXV">@DuarteXV</a> ·
-  <a href="https://github.com/Ryuzei-Ts">@Ryuzei-Ts</a> ·
-  <a href="https://github.com/naut21">@naut21</a>
-</p>
 
 <p align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=0:7C3AED,50:1E3A8A,100:0B1026&height=140&section=footer" width="100%" alt="Cierre Killua-Wa">

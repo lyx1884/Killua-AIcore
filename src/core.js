@@ -11,8 +11,8 @@ global.prefix = ['.']
 global.packname = '𝗔𝗜𝗰𝗼𝗿𝗲.𝗷𝘀'
 global.icono = ''
 global.banner = 'https://cdn.skyultraplus.com/uploads/u3/9dc7a2893b11c827.jpg'
-global.apikey = 'KeyCore'
-global.mayApiKey = process.env.MAY_API_KEY || 'may-03ca30e1'
+global.apikey = process.env.SYLPHYY_API_KEY || process.env.API_KEY || ''
+global.mayApiKey = process.env.MAY_API_KEY || ''
 
 const file = fileURLToPath(import.meta.url)
 watchFile(file, () => {
