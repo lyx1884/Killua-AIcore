@@ -34,152 +34,6 @@ function normalizeBotNumber(jid) {
     }
 }
 
-const subbotSessions = new Map()
-const subbotEvents = []
-const subbotManualStops = new Set()
-let subbotEventSeq = 0
-const MAX_SUBBOT_SESSIONS = 50
-const MAX_SUBBOT_EVENTS = 100
-
-function describeDisconnectReason(reason) {
-    switch (reason) {
-        case DisconnectReason.loggedOut:
-        case 401:
-            return 'Sesión cerrada'
-        case DisconnectReason.connectionReplaced:
-            return 'Reemplazada por otra sesión'
-        case DisconnectReason.restartRequired:
-            return 'Reinicio requerido'
-        case DisconnectReason.timedOut:
-        case 408:
-            return 'Conexión perdida'
-        case DisconnectReason.badSession:
-            return 'Sesión inválida'
-        case DisconnectReason.forbidden:
-            return 'Acceso denegado por WhatsApp'
-        case DisconnectReason.multideviceMismatch:
-            return 'Conflicto de multidispositivo'
-        case DisconnectReason.unavailableService:
-            return 'Servicio de WhatsApp no disponible'
-        case 428:
-            return 'Conexión cerrada'
-        case 500:
-            return 'Error interno de WhatsApp'
-        default:
-            return reason ? 'Desconectado (código ' + reason + ')' : 'Conexión perdida'
-    }
-}
-
-function getSessionRecord(phoneNumber) {
-    const id = String(phoneNumber || '').replace(/\D/g, '')
-    if (!id) return null
-    let rec = subbotSessions.get(id)
-    if (!rec) {
-        rec = { id, phoneNumber: id, name: null, status: 'connecting', connectedAt: null, disconnectedAt: null, disconnectReason: null, lastSeenAt: Date.now(), updatedAt: Date.now(), sock: null }
-        subbotSessions.set(id, rec)
-    }
-    return rec
-}
-
-function pruneSessions() {
-    if (subbotSessions.size <= MAX_SUBBOT_SESSIONS) return
-    const removable = [...subbotSessions.values()].filter(r => r.status === 'disconnected').sort((a, b) => a.updatedAt - b.updatedAt)
-    while (subbotSessions.size > MAX_SUBBOT_SESSIONS && removable.length) {
-        subbotSessions.delete(removable.shift().id)
-    }
-    if (subbotSessions.size > MAX_SUBBOT_SESSIONS) {
-        const rest = [...subbotSessions.values()].sort((a, b) => a.updatedAt - b.updatedAt)
-        while (subbotSessions.size > MAX_SUBBOT_SESSIONS && rest.length) subbotSessions.delete(rest.shift().id)
-    }
-}
-
-function pushSessionEvent(rec, type, reason) {
-    subbotEventSeq++
-    subbotEvents.unshift({ id: 'evt-' + subbotEventSeq, phoneNumber: rec.phoneNumber, name: rec.name, type, reason: reason || null, timestamp: Date.now() })
-    if (subbotEvents.length > MAX_SUBBOT_EVENTS) subbotEvents.length = MAX_SUBBOT_EVENTS
-}
-
-function markSessionConnecting(phoneNumber, sock) {
-    const rec = getSessionRecord(phoneNumber)
-    if (!rec) return
-    if (sock) rec.sock = sock
-    rec.updatedAt = Date.now()
-    if (rec.status !== 'connecting') {
-        rec.status = 'connecting'
-        pushSessionEvent(rec, 'connecting', null)
-    }
-    pruneSessions()
-}
-
-function markSessionConnected(phoneNumber, sock) {
-    const rec = getSessionRecord(phoneNumber)
-    if (!rec) return
-    const now = Date.now()
-    rec.sock = sock || rec.sock
-    rec.name = sock?.user?.name || sock?.user?.verifiedName || rec.name || null
-    rec.status = 'connected'
-    rec.connectedAt = now
-    rec.lastSeenAt = now
-    rec.updatedAt = now
-    rec.disconnectedAt = null
-    rec.disconnectReason = null
-    pushSessionEvent(rec, 'connected', null)
-}
-
-function markSessionDisconnected(phoneNumber, reasonText) {
-    const rec = getSessionRecord(phoneNumber)
-    if (!rec) return
-    const now = Date.now()
-    rec.status = 'disconnected'
-    rec.disconnectedAt = now
-    rec.disconnectReason = reasonText
-    rec.updatedAt = now
-    rec.sock = null
-    pushSessionEvent(rec, 'disconnected', reasonText)
-}
-
-function getSubbotSessionsSnapshot() {
-    const order = { connected: 0, connecting: 1, disconnected: 2 }
-    const sessions = [...subbotSessions.values()].map(r => ({
-        id: r.id,
-        phoneNumber: r.phoneNumber,
-        name: r.name,
-        status: r.status,
-        connectedAt: r.connectedAt,
-        disconnectedAt: r.disconnectedAt,
-        disconnectReason: r.disconnectReason,
-        lastSeenAt: r.lastSeenAt
-    })).sort((a, b) => (order[a.status] - order[b.status]) || ((b.lastSeenAt || 0) - (a.lastSeenAt || 0)))
-    const summary = { connected: 0, connecting: 0, disconnected: 0, total: sessions.length }
-    for (const s of sessions) if (summary[s.status] !== undefined) summary[s.status]++
-    return { summary, sessions, events: subbotEvents.map(e => ({ ...e })) }
-}
-
-async function disconnectSubbotSession(phoneNumber) {
-    const id = String(phoneNumber || '').replace(/\D/g, '')
-    if (!id) return { ok: false, disconnected: false, error: 'Número inválido.' }
-    if (!global.conns) global.conns = []
-    const rec = subbotSessions.get(id)
-    const sock = global.conns.find(c => normalizeBotNumber(c?.user?.id) === id) || rec?.sock || null
-    if (!sock) {
-        return { ok: true, disconnected: false, phoneNumber: id }
-    }
-    subbotManualStops.add(id)
-    if (reconexionesActivas.has(id)) {
-        clearTimeout(reconexionesActivas.get(id))
-        reconexionesActivas.delete(id)
-    }
-    try {
-        if (typeof sock.end === 'function') sock.end(undefined)
-        else sock.ws?.close?.()
-    } catch {}
-    sock.isConnected = false
-    global.conns = global.conns.filter(c => c !== sock && normalizeBotNumber(c?.user?.id) !== id)
-    socketsEnConexion.delete(id)
-    markSessionDisconnected(id, 'Desconectado desde el panel')
-    return { ok: true, disconnected: true, phoneNumber: id }
-}
-
 function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMessageFn) {
     attachGroupMetadataCache(sock)
     const cleanNumber = phoneNumber.replace(/\D/g, '')
@@ -204,8 +58,6 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
         const { connection, lastDisconnect } = update
         if (connection === 'open') {
             console.log(chalk.blue(`[ SOCKET ] Conexión exitosa: ${cleanNumber}`))
-            subbotManualStops.delete(cleanNumber)
-            markSessionConnected(cleanNumber, sock)
             sock.isConnected = true
             sock.uptime = Date.now()
 
@@ -237,15 +89,6 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
 
             sock.isConnected = false
             socketsEnConexion.delete(cleanNumber)
-            if (subbotManualStops.has(cleanNumber)) {
-                subbotManualStops.delete(cleanNumber)
-                if (reconexionesActivas.has(cleanNumber)) {
-                    clearTimeout(reconexionesActivas.get(cleanNumber))
-                    reconexionesActivas.delete(cleanNumber)
-                }
-                return
-            }
-            markSessionDisconnected(cleanNumber, describeDisconnectReason(reason))
             const sockNum = normalizeBotNumber(sock.user?.id)
             global.conns = global.conns.filter(c => normalizeBotNumber(c.user?.id) !== sockNum)
 
@@ -261,7 +104,6 @@ function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMess
                     clearTimeout(reconexionesActivas.get(cleanNumber))
                 }
 
-                markSessionConnecting(cleanNumber)
                 const timeout = setTimeout(() => {
                     console.log(chalk.blue(`[ SOCKET ] Reintentando conexión: ${cleanNumber}`))
                     assistant_accessSocket({
@@ -328,8 +170,6 @@ async function assistant_accessSocket(options) {
 
     if (socketsEnConexion.has(id)) return null
     socketsEnConexion.add(id)
-    subbotManualStops.delete(id)
-    markSessionConnecting(id)
 
     let formattedNumber = id
     const authFolder = join(process.cwd(), 'Sockets-Sessions', id)
@@ -371,7 +211,6 @@ async function assistant_accessSocket(options) {
         })
 
         sock.ev.on('creds.update', saveCreds)
-        markSessionConnecting(id, sock)
 
         if (!sock.authState.creds.registered && fromCommand) {
             return new Promise(async (resolve) => {
@@ -519,7 +358,5 @@ export {
     assistant_accessSocket,
     codigosActivos,
     setSocketPrefix,
-    getSocketByNumber,
-    getSubbotSessionsSnapshot,
-    disconnectSubbotSession
+    getSocketByNumber
 }
