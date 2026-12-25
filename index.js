@@ -57,7 +57,6 @@ import {
     reconectarSockets,
     codigosActivos
 } from './src/sistema/subcore.js'
-import { startSubbotApi } from './src/sistema/subbot-api.js'
 
 let messageCache = new Map()
 const fastCache = new Map()
@@ -1274,12 +1273,6 @@ function msToTime(duration) {
 }
 
 startBot()
-
-try {
-    startSubbotApi()
-} catch (e) {
-    console.warn('[ SUBBOT API ] No se pudo iniciar: ' + (e?.message || e))
-}
 
 setInterval(async () => {
     if (global.db) await global.db.write()
