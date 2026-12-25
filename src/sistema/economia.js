@@ -6,6 +6,13 @@
  # ------------√ ×------------
 */
 
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const PERFIL_DIR = path.resolve(__dirname, '../../assets/perfil')
+
 export const CURRENCY = 'Zeni'
 export const MAX_LEVEL = 100
 export const MAX_AMOUNT = 1000000000000
@@ -734,27 +741,10 @@ export function buildProfileCaption(eco, mentionTag) {
     return blocks.join('\n')
 }
 
-export const KILLUA_PROFILE_IMAGES = [
-    'https://upload.hackstorex.com/uploads/8fa7768033e55e7d6e324c56096698b1.jpg',
-    'https://cdn.nexylight.xyz/files/sq8pum.jpeg',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/b/bd/HxH2011_EP147_Killua_Portrait.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/d/dc/Killua_close_up.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/1/1d/KilluaLightning.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/a/ad/Killua%27s_godspeed_mode.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/b/b7/Killua_activating_Godspeed.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/d/d0/2011_EP119_Killua_Godspeed.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/3/3b/Killua_Godspeed_EP119_IMG1.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/0/08/Killua_Godspeed_EP119_IMG2.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/1/14/2011_EP142_ED_Card_Killua.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/2/24/118_Killua%27s_lethal_look.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/7/78/Killua_Zoldyck_HCE_Portrait.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/2/2f/Killua_Zoldyck_GI_Portrait.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/f/f5/2011_EP85_Killua_smiles_at_Gon.png/revision/latest?format=original',
-    'https://static.wikia.nocookie.net/hunterxhunter/images/c/c3/HxH2011_EP27_Killua_smiles_at_Gon.png/revision/latest?format=original'
-]
+export const KILLUA_PROFILE_IMAGES = Array.from({ length: 16 }, (_, i) => path.join(PERFIL_DIR, 'killua-' + String(i + 1).padStart(2, '0') + '.jpg'))
 
 export function pickKilluaProfileImage(exclude = '') {
-    const pool = KILLUA_PROFILE_IMAGES.filter(url => url !== exclude)
+    const pool = KILLUA_PROFILE_IMAGES.filter(imgPath => imgPath !== exclude)
     const list = pool.length ? pool : KILLUA_PROFILE_IMAGES
     return list[Math.floor(Math.random() * list.length)]
 }
@@ -763,10 +753,11 @@ export async function sendProfileCard(conn, from, msg, text, mentions) {
     const cleanMentions = [...new Set((mentions || []).map(normJid).filter(j => j && j.includes('@')))]
     const first = pickKilluaProfileImage()
     const second = pickKilluaProfileImage(first)
-    for (const url of [first, second]) {
-        if (!url) continue
+    for (const imgPath of [first, second]) {
+        if (!imgPath) continue
         try {
-            return await conn.sendMessage(from, { image: { url }, caption: String(text), mentions: cleanMentions }, { quoted: msg })
+            const image = fs.readFileSync(imgPath)
+            return await conn.sendMessage(from, { image, mimetype: 'image/jpeg', caption: String(text), mentions: cleanMentions }, { quoted: msg })
         } catch {}
     }
     return conn.sendMessage(from, { text: String(text), mentions: cleanMentions }, { quoted: msg })
