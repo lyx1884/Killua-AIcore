@@ -106,6 +106,7 @@ const emojisCategorias = {
     'perfil': '',
     'economia': '',
     'nsfw': '',
+    'ia': '',
     'anime': '',
     'admin': '',
     'general': '',
@@ -145,6 +146,47 @@ const nsfwDesc = {
         fap: 'ᴘᴀᴊᴀ',
         footjob: 'ᴘᴀᴊᴀ ᴄᴏɴ ʟᴏs ᴘɪᴇs',
         squirting: 'ᴇʏᴀᴄᴜʟᴀᴄɪóɴ ꜰᴇᴍᴇɴɪɴᴀ'
+    }
+
+const iaDesc = {
+        chatgpt: 'ᴄʜᴀᴛɢᴘᴛ ᴅᴇ ᴍᴀʏᴀᴘɪ',
+        claude: 'ᴄʟᴀᴜᴅᴇ ᴏᴘᴜs',
+        codestral: 'ɪᴀ ᴅᴇ ᴄóᴅɪɢᴏ',
+        cohere: 'ᴄᴏʜᴇʀᴇ',
+        felo: 'ʙᴜsᴄᴀʀ ᴄᴏɴ ғᴇʟᴏ',
+        geminiflash: 'ɢᴇᴍɪɴɪ ғʟᴀsʜ',
+        gemini: 'ɢᴇᴍɪɴɪ 3 ᴘʀᴏ',
+        gpt35: 'ɢᴘᴛ 3.5',
+        grok: 'ɢʀᴏᴋ 3',
+        kimi: 'ᴋɪᴍɪ 2',
+        lamda: 'ʟᴀᴍᴅᴀ',
+        liner: 'ʟɪɴᴇʀ ᴀɪ',
+        llama: 'ʟʟᴀᴍᴀ 3.3',
+        novalite: 'ɴᴏᴠᴀ ʟɪᴛᴇ',
+        novamicro: 'ɴᴏᴠᴀ ᴍɪᴄʀᴏ',
+        phi4: 'ᴘʜɪ 4',
+        pukamind: 'ᴘᴜᴋᴀᴍɪɴᴅ',
+        venice: 'ᴠᴇɴɪᴄᴇ ᴀɪ',
+        youai: 'ʏᴏᴜᴀɪ',
+        copilot: 'ᴄᴏᴘɪʟᴏᴛ',
+        deepseek: 'ᴅᴇᴇᴘsᴇᴇᴋ',
+        metaai: 'ᴍᴇᴛᴀᴀɪ',
+        simsimi: 'sɪᴍsɪᴍɪ',
+        tinyllama: 'ᴛɪɴʏʟʟᴀᴍᴀ',
+        cai: 'ᴄʜᴀʀᴀᴄᴛᴇʀ ᴀɪ',
+        polybuzz: 'ᴘᴏʟʏʙᴜᴢᴢ',
+        imagen: 'ɢᴇɴᴇʀᴀʀ ɪᴍᴀɢᴇɴ',
+        geminivision: 'ᴅᴇsᴄʀɪʙɪʀ ɪᴍᴀɢᴇɴ',
+        nanobanana: 'ᴇᴅɪᴛᴀʀ ᴄᴏɴ ɴᴀɴᴏ ʙᴀɴᴀɴᴀ',
+        photoeditor: 'ᴇᴅɪᴛᴏʀ ᴅᴇ ғᴏᴛᴏs',
+        pixverse: 'ᴠɪᴅᴇᴏ ᴘɪxᴠᴇʀsᴇ',
+        qwen: 'ᴠɪᴅᴇᴏ ǫᴡᴇɴ',
+        sora2: 'ᴠɪᴅᴇᴏ sᴏʀᴀ 2',
+        veo3: 'ᴠɪᴅᴇᴏ ᴠᴇᴏ 3.1',
+        txt2video: 'ᴛᴇxᴛᴏ ᴀ ᴠɪᴅᴇᴏ',
+        suno: 'ᴍúsɪᴄᴀ ᴄᴏɴ sᴜɴᴏ',
+        sentiment: 'ᴀɴᴀʟɪᴢᴀʀ sᴇɴᴛɪᴍɪᴇɴᴛᴏ',
+        chess: 'ᴀᴊᴇᴅʀᴇᴢ ᴄᴏɴ ɪᴀ'
     }
 
 const animeDesc = {
@@ -299,6 +341,7 @@ const categoriasMap = {
     'perfil': 'perfil', 'profile': 'perfil', 'user': 'perfil', 'usuario': 'perfil',
     'economia': 'economia', 'economía': 'economia', 'economy': 'economia', 'money': 'economia', 'dinero': 'economia',
     'nsfw': 'nsfw', 'horny': 'nsfw', '+18': 'nsfw', 'sexo': 'nsfw', 'adulto': 'nsfw',
+    'ia': 'ia', 'ai': 'ia',
     'anime': 'anime', 'react': 'anime', 'reacciones': 'anime', 'reaction': 'anime', 'anime-react': 'anime'
 }
 
@@ -329,6 +372,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
         'perfil': '𝐏𝐄𝐑𝐅𝐈𝐋𝐄',
         'economia': '𝐄𝐂𝐎𝐍𝐎𝐌𝐈𝐀',
         'nsfw': '𝐍𝐒𝐅𝐖',
+        'ia': '𝐈𝐀',
         'anime': '𝐀𝐍𝐈𝐌𝐄',
         'admin': '𝐀𝐃𝐌𝐈𝐍',
         'general': '𝐏𝐑𝐈𝐍𝐂𝐈𝐏𝐀𝐋',
@@ -343,6 +387,7 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
         'perfil': '> *_✐Gestión de identidad y datos personales._*',
         'economia': '> *_✐Economía virtual y recursos._*',
         'nsfw': '> *_✐Contenido exclusivo para mayores de 18._*',
+        'ia': '> *_✐Comandos de inteligencia artificial de MayAPI._*',
         'anime': '> *_✐Reacciones de anime._*',
         'admin': '> *_✐Comandos de administrador del bot._*',
         'general': '> *_✐Comandos generales._*'
@@ -376,6 +421,8 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
                     ? animeDesc[cmd.name]
                     : (catMapeada === 'nsfw' && nsfwDesc[cmd.name])
                     ? nsfwDesc[cmd.name]
+                    : (catMapeada === 'ia' && iaDesc[cmd.name])
+                    ? iaDesc[cmd.name]
                     : (cmd.desc || 'Comando disponible')
 
                 comandosLista.push(`*ര* \`${usedPrefix}${cmd.name}\` » *${desc}*`);
