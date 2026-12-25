@@ -3,6 +3,9 @@ sessions/
 Sessions/
 Sockets-Sessions/
 temp/
+tmp/
+database.json
 restart.json
+*.log
 .env
 .env.local

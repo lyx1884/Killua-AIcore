@@ -69,6 +69,10 @@ function authArgs(creds) {
     return header ? ['-c', 'http.extraheader=' + header] : []
 }
 
+function quietMiniWaNotice() {
+    return Boolean(process.env.TERMUX_VERSION) && !resolveGitCredentials()
+}
+
 function shortReason(e) {
     const raw = String(e?.stderr || e?.stdout || e?.message || e || 'error desconocido')
     const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
@@ -107,7 +111,7 @@ export function ensureMiniWaInstalled({ forcePull = false } = {}) {
                 stripRemoteCredentials(target)
                 return target
             } catch (e) {
-                console.warn('[mini-Wa] No se pudo actualizar mini-Wa: ' + shortReason(e))
+                if (!quietMiniWaNotice()) console.warn('[mini-Wa] No se pudo actualizar mini-Wa: ' + shortReason(e))
                 return target
             }
         }
@@ -118,13 +122,13 @@ export function ensureMiniWaInstalled({ forcePull = false } = {}) {
             runGit([...authArgs(creds), 'clone', '--depth', '1', '--branch', 'main', repoUrl(), cloneDir], BOT_ROOT)
         } catch (e) {
             fs.rmSync(tmp, { recursive: true, force: true })
-            console.warn('[mini-Wa] No se pudo descargar mini-Wa: ' + shortReason(e))
+            if (!quietMiniWaNotice()) console.warn('[mini-Wa] No se pudo descargar mini-Wa: ' + shortReason(e))
             return installed(target) ? target : null
         }
         stripRemoteCredentials(cloneDir)
         if (!installed(cloneDir)) {
             fs.rmSync(tmp, { recursive: true, force: true })
-            console.warn('[mini-Wa] No se pudo descargar mini-Wa: la descarga no contiene src/minibot.js')
+            if (!quietMiniWaNotice()) console.warn('[mini-Wa] No se pudo descargar mini-Wa: la descarga no contiene src/minibot.js')
             return null
         }
         if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true })
@@ -133,7 +137,7 @@ export function ensureMiniWaInstalled({ forcePull = false } = {}) {
         console.log('[mini-Wa] Módulo mini-Wa instalado en node_modules/mini-wa' + (creds ? ' usando las credenciales de GitHub del servidor.' : '.'))
         return target
     } catch (e) {
-        console.warn('[mini-Wa] No se pudo descargar mini-Wa: ' + shortReason(e))
+        if (!quietMiniWaNotice()) console.warn('[mini-Wa] No se pudo descargar mini-Wa: ' + shortReason(e))
         return null
     }
 }
@@ -166,7 +170,7 @@ async function loadMiniWa(sub, file, retried = false) {
     }
     if (!global.__miniWaMissingWarned) {
         global.__miniWaMissingWarned = true
-        console.warn('[mini-Wa] Módulo no instalado. El mini-bot queda desactivado y Killua-AIcore sigue funcionando normal. Revisa que el servidor tenga acceso a GitHub para descargar el repo privado lyx1884/mini-Wa.')
+        if (!quietMiniWaNotice()) console.warn('[mini-Wa] Módulo no instalado. El mini-bot queda desactivado y Killua-AIcore sigue funcionando normal. Revisa que el servidor tenga acceso a GitHub para descargar el repo privado lyx1884/mini-Wa.')
     }
     return null
 }

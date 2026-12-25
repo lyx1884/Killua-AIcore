@@ -57,6 +57,7 @@ case 'callgp': {
     for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk])
     if (!buffer.length) throw new Error('No se pudo descargar el archivo')
 
+    await fsp.mkdir(os.tmpdir(), { recursive: true })
     const dir = await fsp.mkdtemp(join(os.tmpdir(), 'callgp-'))
     try {
       const input = join(dir, 'source')

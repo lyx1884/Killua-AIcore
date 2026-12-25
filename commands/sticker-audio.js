@@ -95,6 +95,7 @@ case 'sa': {
             reuploadRequest: conn.updateMediaMessage
         }
 
+        await fs.mkdir(tmpdir(), { recursive: true })
         dir = await fs.mkdtemp(join(tmpdir(), 'sa-'))
 
         const descargar = async tipo => {
