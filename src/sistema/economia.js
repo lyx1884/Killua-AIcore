@@ -741,7 +741,10 @@ export function buildProfileCaption(eco, mentionTag) {
     return blocks.join('\n')
 }
 
-export const KILLUA_PROFILE_IMAGES = Array.from({ length: 16 }, (_, i) => path.join(PERFIL_DIR, 'killua-' + String(i + 1).padStart(2, '0') + '.jpg'))
+export const KILLUA_PROFILE_IMAGES = fs.readdirSync(PERFIL_DIR)
+    .filter(name => /\.(jpe?g|png)$/i.test(name))
+    .sort()
+    .map(name => path.join(PERFIL_DIR, name))
 
 export function pickKilluaProfileImage(exclude = '') {
     const pool = KILLUA_PROFILE_IMAGES.filter(imgPath => imgPath !== exclude)
