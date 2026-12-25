@@ -13,24 +13,28 @@ import { spawn } from 'child_process'
 
 const SYLPHYY = 'https://sylphyy.xyz'
 const STEPHANY = 'https://api.stephany.shop'
-const API_TIMEOUT_MS = 20000
-const MEDIA_TIMEOUT_MS = 90000
+const API_TIMEOUT_MS = 45000
+const MEDIA_TIMEOUT_MS = 120000
+const CHUNK_TIMEOUT_MS = 45000
+const CHUNK_SIZE = 512 * 1024
 const MAX_BYTES = 200 * 1024 * 1024
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
+async function fetchBuffer(url, headers, timeoutMs) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     try {
-        return await fetch(url, { ...options, signal: controller.signal, redirect: 'follow' })
+        const res = await fetch(url, { headers, signal: controller.signal, redirect: 'follow' })
+        const buffer = Buffer.from(await res.arrayBuffer())
+        return { res, buffer }
     } finally {
         clearTimeout(timer)
     }
 }
 
 async function fetchJson(url, timeoutMs = API_TIMEOUT_MS) {
-    const res = await fetchWithTimeout(url, { headers: { accept: 'application/json' } }, timeoutMs)
+    const { res, buffer } = await fetchBuffer(url, { accept: 'application/json' }, timeoutMs)
     if (!res.ok) throw new Error('HTTP ' + res.status)
-    return await res.json()
+    return JSON.parse(buffer.toString('utf8'))
 }
 
 function pickUrl(data) {
@@ -61,12 +65,52 @@ export function detectMediaKind(buffer) {
     return null
 }
 
-async function downloadMedia(url) {
-    const res = await fetchWithTimeout(url, { headers: { 'user-agent': 'Mozilla/5.0' } }, MEDIA_TIMEOUT_MS)
+async function downloadByRanges(url) {
+    const parts = []
+    let start = 0
+    let total = null
+    while (true) {
+        const end = start + CHUNK_SIZE - 1
+        const { res, buffer } = await fetchBuffer(url, { 'user-agent': 'Mozilla/5.0', range: `bytes=${start}-${end}` }, CHUNK_TIMEOUT_MS)
+        if (res.status === 200) {
+            const length = Number(res.headers.get('content-length') || 0)
+            if (length && buffer.length < length) throw new Error('La descarga quedó incompleta')
+            return buffer
+        }
+        if (res.status !== 206) throw new Error('HTTP ' + res.status)
+        const match = String(res.headers.get('content-range') || '').match(/\/(\d+)\s*$/)
+        if (match) total = Number(match[1])
+        if (total && total > MAX_BYTES) throw new Error('El archivo es demasiado grande')
+        if (!buffer.length) throw new Error('La descarga no devolvió un archivo multimedia')
+        parts.push(buffer)
+        start += buffer.length
+        if (start > MAX_BYTES) throw new Error('El archivo es demasiado grande')
+        if (total !== null && start >= total) break
+        if (buffer.length < CHUNK_SIZE && total === null) break
+    }
+    const combined = Buffer.concat(parts)
+    if (total !== null && combined.length < total) throw new Error('La descarga quedó incompleta')
+    return combined
+}
+
+async function downloadFull(url) {
+    const { res, buffer } = await fetchBuffer(url, { 'user-agent': 'Mozilla/5.0' }, MEDIA_TIMEOUT_MS)
     if (!res.ok) throw new Error('HTTP ' + res.status)
     const length = Number(res.headers.get('content-length') || 0)
     if (length > MAX_BYTES) throw new Error('El archivo es demasiado grande')
-    const buffer = Buffer.from(await res.arrayBuffer())
+    if (length && buffer.length < length) throw new Error('La descarga quedó incompleta')
+    return buffer
+}
+
+async function downloadMedia(url) {
+    let buffer
+    try {
+        buffer = await downloadByRanges(url)
+        const kind = detectMediaKind(buffer)
+        if (!kind) throw new Error('La descarga no devolvió un archivo multimedia')
+    } catch {
+        buffer = await downloadFull(url)
+    }
     if (buffer.length > MAX_BYTES) throw new Error('El archivo es demasiado grande')
     const kind = detectMediaKind(buffer)
     if (!kind) throw new Error('La descarga no devolvió un archivo multimedia')
@@ -91,7 +135,16 @@ async function firstValidMedia(apiUrls) {
             errors.push(e?.message || String(e))
         }
     }
-    throw new Error(errors[errors.length - 1] || 'No se pudo descargar')
+    const err = new Error(errors[errors.length - 1] || 'No se pudo descargar')
+    err.downloadErrors = errors
+    throw err
+}
+
+function youtubeFailure(kind, missingKey) {
+    const label = kind === 'video' ? 'el video' : 'el audio'
+    let message = `No se pudo descargar ${label} de YouTube. Intenta de nuevo en unos minutos.`
+    if (missingKey) message += ' SYLPHYY_API_KEY no está configurada en .env.'
+    return new Error(message)
 }
 
 export async function getYoutubeAudio(videoUrl) {
@@ -100,8 +153,13 @@ export async function getYoutubeAudio(videoUrl) {
     const key = encodeURIComponent(rawKey)
     const audioApis = []
     if (rawKey) audioApis.push(SYLPHYY + '/download/ytdl?mode=audio&url=' + encoded + '&api_key=' + key)
-    audioApis.push(STEPHANY + '/dl/ytaudio?url=' + encoded, STEPHANY + '/dl/ytmp3?url=' + encoded)
-    const media = await firstValidMedia(audioApis)
+    audioApis.push(STEPHANY + '/dl/ytmp3?url=' + encoded, STEPHANY + '/dl/ytaudio?url=' + encoded)
+    let media
+    try {
+        media = await firstValidMedia(audioApis)
+    } catch {
+        throw youtubeFailure('audio', !rawKey)
+    }
     if (media.kind === 'mp3') return { buffer: media.buffer, mimetype: 'audio/mpeg', ext: 'mp3', source: media.apiUrl }
     if (media.kind === 'ogg') return { buffer: media.buffer, mimetype: 'audio/ogg', ext: 'ogg', source: media.apiUrl }
     return { buffer: media.buffer, mimetype: 'audio/mp4', ext: 'm4a', source: media.apiUrl }
@@ -162,7 +220,12 @@ export async function getYoutubeVideo(videoUrl) {
         if (media.kind !== 'mp4') throw new Error('El archivo no es un video MP4')
         return { url: media.mediaUrl, buffer: media.buffer, mimetype: 'video/mp4', source: media.apiUrl }
     } catch (primaryError) {
-        const media = await firstValidMedia([STEPHANY + '/dl/ytvideo?url=' + encoded])
+        let media
+        try {
+            media = await firstValidMedia([STEPHANY + '/dl/ytvideo?url=' + encoded])
+        } catch {
+            throw youtubeFailure('video', !rawKey)
+        }
         if (media.kind !== 'mp4') throw new Error('El archivo no es un video MP4')
         const checked = await ensureVideoHasAudio(media.buffer)
         try {
