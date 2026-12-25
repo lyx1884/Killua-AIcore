@@ -1121,6 +1121,7 @@ async function startBot() {
         getMessage: async () => undefined
     })
     attachGroupMetadataCache(conn, { onStore: (jid, meta) => groupCache.set(jid, meta) })
+    conn.isMainBot = true
     global.mainConn = conn
 
     if (presenceInterval) clearInterval(presenceInterval)
