@@ -207,34 +207,13 @@ Después reinicia el bot desde el panel.
 
 ## ✦ Patrocinadores y APIs del proyecto
 
-<p align="center">Estas APIs forman parte de Killua-Wa.</p>
+<p align="center">
+  <a href="https://mayapi.ooguy.com/" title="MayAPI"><img src="https://mayapi.ooguy.com/frog.svg" width="72" height="72" alt="MayAPI" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://sylphyy.xyz/" title="Sylphy API"><img src="https://upload.hackstorex.com/uploads/ddffe47538797a97a29234360468495c.jpg" width="72" height="72" alt="Sylphy API" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://api.stephany.shop/" title="Stephany API"><img src="https://cdn.ryuzei.xyz/files/izaj9g.jpeg" width="72" height="72" alt="Stephany API" /></a>
+</p>
 
-<table align="center">
-  <tr>
-    <th align="center">Logo</th>
-    <th align="center">API</th>
-    <th align="center">Uso en Killua-Wa</th>
-    <th align="center">Enlace</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="https://mayapi.ooguy.com/frog.svg" width="88" height="54" alt="Logo de MayAPI"></td>
-    <td align="center"><b>MayAPI</b></td>
-    <td align="center">Comandos de inteligencia artificial</td>
-    <td align="center"><a href="https://mayapi.ooguy.com/"><img src="https://img.shields.io/badge/MayAPI-Abrir-7C3AED?style=for-the-badge" alt="Abrir MayAPI"></a></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="https://upload.hackstorex.com/uploads/ddffe47538797a97a29234360468495c.jpg" width="88" height="88" alt="Logo de Sylphy API"></td>
-    <td align="center"><b>Sylphy API</b></td>
-    <td align="center">Descargas de YouTube, TikTok, Facebook y Pinterest</td>
-    <td align="center"><a href="https://sylphyy.xyz/"><img src="https://img.shields.io/badge/Sylphy%20API-Abrir-0EA5E9?style=for-the-badge" alt="Abrir Sylphy API"></a></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="https://cdn.ryuzei.xyz/files/izaj9g.jpeg" width="88" height="88" alt="Logo de Stephany API"></td>
-    <td align="center"><b>Stephany API</b></td>
-    <td align="center">Respaldo de YouTube, Spotify, reacciones e IA</td>
-    <td align="center"><a href="https://api.stephany.shop/"><img src="https://img.shields.io/badge/Stephany%20API-Abrir-F97316?style=for-the-badge" alt="Abrir Stephany API"></a></td>
-  </tr>
-</table>
+<p align="center"><b>MayAPI</b> &nbsp;·&nbsp; <b>Sylphy API</b> &nbsp;·&nbsp; <b>Stephany API</b></p>
 
 ---
 
@@ -246,12 +225,22 @@ Después reinicia el bot desde el panel.
   <a href="https://github.com/lyx1884"><img src="https://img.shields.io/badge/GitHub-lyx1884-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub lyx1884"></a>
 </p>
 
+### Creador del Bot
+
 <p align="center">
-  <a href="https://github.com/lyx1884">
-    <img src="https://github.com/lyx1884.png" width="96" height="96" alt="Avatar de lyx1884">
-  </a>
-  <br>
-  Creador: <a href="https://github.com/lyx1884"><b>lyx1884</b></a>
+  <a href="https://github.com/lyx1884" title="lyx1884"><img src="https://github.com/lyx1884.png?size=100" width="56" height="56" alt="lyx1884" /></a>
+</p>
+
+<p align="center"><a href="https://github.com/lyx1884"><b>lyx1884</b></a></p>
+
+### Colaboradores implicados
+
+<p align="center">
+  <a href="https://github.com/lyx1884" title="lyx1884"><img src="https://github.com/lyx1884.png?size=100" width="56" height="56" alt="lyx1884" /></a>&nbsp;
+  <a href="https://github.com/ZZAWVMODS" title="ZZAWVMODS"><img src="https://github.com/ZZAWVMODS.png?size=100" width="56" height="56" alt="ZZAWVMODS" /></a>&nbsp;
+  <a href="https://github.com/naut21" title="naut21"><img src="https://github.com/naut21.png?size=100" width="56" height="56" alt="naut21" /></a>&nbsp;
+  <a href="https://github.com/Ryuzei-Ts" title="Ryuzei-Ts"><img src="https://github.com/Ryuzei-Ts.png?size=100" width="56" height="56" alt="Ryuzei-Ts" /></a>&nbsp;
+  <a href="https://github.com/BrayanOFC-Li" title="BrayanOFC-Li"><img src="https://github.com/BrayanOFC-Li.png?size=100" width="56" height="56" alt="BrayanOFC-Li" /></a>
 </p>
 
 <p align="center">
