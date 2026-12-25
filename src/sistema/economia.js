@@ -6,13 +6,6 @@
  # ------------√ ×------------
 */
 
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const PERFIL_DIR = path.resolve(__dirname, '../../assets/perfil')
-
 export const CURRENCY = 'Zeni'
 export const MAX_LEVEL = 100
 export const MAX_AMOUNT = 1000000000000
@@ -741,27 +734,42 @@ export function buildProfileCaption(eco, mentionTag) {
     return blocks.join('\n')
 }
 
-export const KILLUA_PROFILE_IMAGES = fs.readdirSync(PERFIL_DIR)
-    .filter(name => /\.(jpe?g|png)$/i.test(name))
-    .sort()
-    .map(name => path.join(PERFIL_DIR, name))
+export async function profileAvatarUrl(conn, jid) {
+    const target = normJid(jid)
+    if (target) {
+        try {
+            const url = await conn.profilePictureUrl(target, 'image')
+            if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url
+        } catch {}
+    }
+    return DEFAULT_AVATAR
+}
 
-export function pickKilluaProfileImage(exclude = '') {
-    const pool = KILLUA_PROFILE_IMAGES.filter(imgPath => imgPath !== exclude)
-    const list = pool.length ? pool : KILLUA_PROFILE_IMAGES
-    return list[Math.floor(Math.random() * list.length)]
+async function sendProfileImage(conn, from, msg, url, text, mentions) {
+    try {
+        return await conn.sendMessage(from, { image: { url }, caption: String(text), mentions }, { quoted: msg })
+    } catch {}
+    try {
+        const res = await fetch(url)
+        if (res.ok) {
+            const image = Buffer.from(await res.arrayBuffer())
+            if (image.length > 100) {
+                const mime = String(res.headers.get('content-type') || 'image/jpeg').split(';')[0]
+                return await conn.sendMessage(from, { image, mimetype: mime.startsWith('image/') ? mime : 'image/jpeg', caption: String(text), mentions }, { quoted: msg })
+            }
+        }
+    } catch {}
+    return null
 }
 
 export async function sendProfileCard(conn, from, msg, text, mentions) {
     const cleanMentions = [...new Set((mentions || []).map(normJid).filter(j => j && j.includes('@')))]
-    const first = pickKilluaProfileImage()
-    const second = pickKilluaProfileImage(first)
-    for (const imgPath of [first, second]) {
-        if (!imgPath) continue
-        try {
-            const image = fs.readFileSync(imgPath)
-            return await conn.sendMessage(from, { image, mimetype: 'image/jpeg', caption: String(text), mentions: cleanMentions }, { quoted: msg })
-        } catch {}
+    const avatarUrl = await profileAvatarUrl(conn, cleanMentions[0])
+    const sent = await sendProfileImage(conn, from, msg, avatarUrl, text, cleanMentions)
+    if (sent) return sent
+    if (avatarUrl !== DEFAULT_AVATAR) {
+        const fallback = await sendProfileImage(conn, from, msg, DEFAULT_AVATAR, text, cleanMentions)
+        if (fallback) return fallback
     }
     return conn.sendMessage(from, { text: String(text), mentions: cleanMentions }, { quoted: msg })
 }
