@@ -186,11 +186,18 @@ Después reinicia el bot desde el panel.
 ### Colaboradores implicados
 
 <p align="center">
-  <a href="https://github.com/lyx1884" title="lyx1884"><img src="https://github.com/lyx1884.png?size=100" width="56" height="56" alt="lyx1884" /></a>&nbsp;
-  <a href="https://github.com/ZZAWVMODS" title="ZZAWVMODS"><img src="https://github.com/ZZAWVMODS.png?size=100" width="56" height="56" alt="ZZAWVMODS" /></a>&nbsp;
-  <a href="https://github.com/naut21" title="naut21"><img src="https://github.com/naut21.png?size=100" width="56" height="56" alt="naut21" /></a>&nbsp;
-  <a href="https://github.com/Ryuzei-Ts" title="Ryuzei-Ts"><img src="https://github.com/Ryuzei-Ts.png?size=100" width="56" height="56" alt="Ryuzei-Ts" /></a>&nbsp;
-  <a href="https://github.com/BrayanOFC-Li" title="BrayanOFC-Li"><img src="https://github.com/BrayanOFC-Li.png?size=100" width="56" height="56" alt="BrayanOFC-Li" /></a>
+  <a href="https://github.com/lyx1884/Killua-AIcore/graphs/contributors">
+    <img src="assets/colaboradores.png" width="427" alt="Colaboradores implicados: lyx1884, ZZAWVMODS, BrayanOFC-Li, DuarteXV, Ryuzei-Ts y naut21" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/lyx1884">@lyx1884</a> ·
+  <a href="https://github.com/ZZAWVMODS">@ZZAWVMODS</a> ·
+  <a href="https://github.com/BrayanOFC-Li">@BrayanOFC-Li</a> ·
+  <a href="https://github.com/DuarteXV">@DuarteXV</a> ·
+  <a href="https://github.com/Ryuzei-Ts">@Ryuzei-Ts</a> ·
+  <a href="https://github.com/naut21">@naut21</a>
 </p>
 
 <p align="center">
