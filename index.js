@@ -1019,7 +1019,7 @@ async function startBot() {
     console.log(chalk.blue.bold('\n C A R G A N D O .  .  .\n'))
     console.log(chalk.blue(`
       Killua | Wa Core
-    created by EvoCore.js
+    created by XitleoDev_1884
     `))
 
     const lineM = '⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ ⋯ 》'
@@ -1043,10 +1043,10 @@ async function startBot() {
     console.log(chalk.blue(`┊ ${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
     console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.blue.bgBlue.bold('        🤖 INFORMACIÓN DEL BOT        ')}`))
     console.log(chalk.blue(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
-    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Nombre » ${global.botName || 'Killua-Wa'}`)}`))
-    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Versión » ${global.vs || '1.0'}`)}`))
+    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Nombre » ${global.botName || 'Killua-IA'}`)}`))
+    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Versión » ${global.vs || 'Oficial'}`)}`))
     console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Descripción » WhatsApp Bot Multi-Device`)}`))
-    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Creador » ${global.dev || 'EvoCore.js'}`)}`))
+    console.log(chalk.blue(`┊ ${chalk.blueBright('┊')} ${chalk.cyan(`Creador » ${global.dev || 'xitleoDev1884'}`)}`))
     console.log(chalk.blue(`┊ ${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}`))
     console.log(chalk.blue(`╰${lineM}`))
 
