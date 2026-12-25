@@ -169,7 +169,7 @@ Después reinicia el bot desde el panel.
 ## ✦ Patrocinadores y APIs del proyecto
 
 <p align="center">
-  <a href="https://mayapi.ooguy.com/" title="MayAPI"><img src="https://mayapi.ooguy.com/frog.svg" width="72" height="72" alt="MayAPI" /></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://bigfrog.giize.com/" title="MayAPI"><img src="https://bigfrog.giize.com/frog.svg" width="72" height="72" alt="MayAPI" /></a>&nbsp;&nbsp;&nbsp;
   <a href="https://sylphyy.xyz/" title="Sylphy API"><img src="https://upload.hackstorex.com/uploads/ddffe47538797a97a29234360468495c.jpg" width="72" height="72" alt="Sylphy API" /></a>&nbsp;&nbsp;&nbsp;
   <a href="https://api.stephany.shop/" title="Stephany API"><img src="https://cdn.ryuzei.xyz/files/izaj9g.jpeg" width="72" height="72" alt="Stephany API" /></a>
 </p>

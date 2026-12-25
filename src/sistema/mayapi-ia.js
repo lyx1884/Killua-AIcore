@@ -2,11 +2,11 @@
  # ------------√ ×------------
     # Comandos IA De MayAPI
     # Creador: lyx1884 Solo Para Killua-Wa
-    # Detalle: Consulta las APIs de IA de mayapi.ooguy.com que responden y prepara el texto o el tablero de ajedrez para enviarlos por WhatsApp
+    # Detalle: Consulta las APIs de IA de bigfrog.giize.com que responden y prepara el texto o el tablero de ajedrez para enviarlos por WhatsApp
  # ------------√ ×------------
 */
 
-const BASE = 'https://mayapi.ooguy.com'
+const BASE = 'https://bigfrog.giize.com'
 
 export const MAYAPI_COMMANDS = {
     deepseek: { endpoint: '/deepseek', param: 'q', kind: 'text', label: 'DeepSeek' },
