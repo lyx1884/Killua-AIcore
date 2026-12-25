@@ -31,6 +31,7 @@ import fs, { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, st
 import { menuContent } from './src/sistema/menu.js'
 import { recordGroupActivity } from './src/sistema/group-activity.js'
 import { getMenuVideo } from './MediaCore/media-menu.js'
+import { attachGroupMetadataCache } from './src/sistema/group-metadata-cache.js'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import os from 'os'
@@ -1118,6 +1119,7 @@ async function startBot() {
         cachedGroupMetadata: async (jid) => groupCache.get(jid),
         getMessage: async () => undefined
     })
+    attachGroupMetadataCache(conn, { onStore: (jid, meta) => groupCache.set(jid, meta) })
     global.mainConn = conn
 
     if (presenceInterval) clearInterval(presenceInterval)
@@ -1213,6 +1215,7 @@ async function startBot() {
         }
 
         if (u.connection === 'open') {
+            attachGroupMetadataCache(conn, { onStore: (jid, meta) => groupCache.set(jid, meta) })
             global.mainConn = conn
             console.log(chalk.cyan(`🌱 ${global.botName} conectado correctamente`))
             const restartFile = join(__dirname, 'restart.json')

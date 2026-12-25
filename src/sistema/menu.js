@@ -181,6 +181,8 @@ const animeDesc = {
     yawn: 'ʙᴏsᴛᴇᴢᴀʀ'
 }
 
+let menuScanCache = null
+
 const scanCommands = () => {
     const commandsDir = path.join(__dirname, '../../commands')
     const categories = {}
@@ -189,10 +191,24 @@ const scanCommands = () => {
         if (!fs.existsSync(commandsDir)) return categories
 
         const files = fs.readdirSync(commandsDir, { recursive: true })
+        const commandFiles = []
+        const signatureParts = []
 
         for (const file of files) {
-            if (file.endsWith('.js')) {
-                const filePath = path.join(commandsDir, file)
+            if (!file.endsWith('.js')) continue
+            const filePath = path.join(commandsDir, file)
+            const stat = fs.statSync(filePath)
+            commandFiles.push(filePath)
+            signatureParts.push(file + ':' + stat.mtimeMs + ':' + stat.size)
+        }
+
+        const signature = signatureParts.join('|')
+        if (menuScanCache && menuScanCache.signature === signature) {
+            return structuredClone(menuScanCache.categories)
+        }
+
+        for (const filePath of commandFiles) {
+            if (filePath.endsWith('.js')) {
                 const content = fs.readFileSync(filePath, 'utf8')
 
                 const commandMatches = [...content.matchAll(/case\s+['"](.+?)['"]\s*:/g)]
@@ -232,6 +248,7 @@ const scanCommands = () => {
                 }
             }
         }
+        menuScanCache = { signature, categories: structuredClone(categories) }
     } catch (e) {
         console.log('Error escaneando comandos:', e)
     }

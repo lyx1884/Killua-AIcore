@@ -5,6 +5,7 @@
  # ------------√ ×------------
 */
 
+import { attachGroupMetadataCache } from './group-metadata-cache.js'
 import {
     makeWASocket,
     useMultiFileAuthState,
@@ -34,6 +35,7 @@ function normalizeBotNumber(jid) {
 }
 
 function setupSocketEvents(sock, authFolder, phoneNumber, msg, conn, processMessageFn) {
+    attachGroupMetadataCache(sock)
     const cleanNumber = phoneNumber.replace(/\D/g, '')
 
     sock.isSocket = true
