@@ -141,28 +141,9 @@ case 'godmode': {
             await E.sendEco(conn, from, msg, E.buildNotRegisteredText(usedPrefix, false, tm.tag), [tm.jid])
             break
         }
-        const needed = E.xpNeededFor(targetEco.level)
-        const xpLine = targetEco.level >= E.MAX_LEVEL
-            ? 'MAX (' + E.xpBar(1, 1) + ')'
-            : targetEco.xp + '/' + needed + ' (' + E.xpBar(targetEco.xp, needed) + ')'
-        const buffs = E.activeBuffsList(targetEco)
-        const lines = [
-            '👤 *Usuario:* ' + tm.tag,
-            '🏷️ *Nombre:* ' + targetEco.name,
-            '🏅 *Rango:* ' + E.rankForLevel(targetEco.level),
-            '⭐ *Nivel:* ' + targetEco.level + ' | *XP:* ' + xpLine,
-            '',
-            '⚡ *Cartera:* ' + E.formatZeni(targetEco.wallet),
-            '🏦 *Banco:* ' + E.formatZeni(targetEco.bank),
-            '💎 *Total:* ' + E.formatZeni(targetEco.wallet + targetEco.bank),
-            '',
-            '🎒 *Inventario:* ' + E.itemCount(targetEco) + ' objeto(s)',
-            '⚔️ *Victorias / Derrotas:* ' + targetEco.wins + 'W / ' + targetEco.losses + 'L',
-            '🔥 *Racha diaria:* ' + targetEco.streak + ' día(s)',
-            '📅 *Registro:* ' + E.formatDate(targetEco.registeredAt)
-        ]
-        if (buffs.length) lines.push('✨ *Buffs:* ' + buffs.join(' · '))
-        await E.sendEco(conn, from, msg, E.box('Perfil 𝓚𝓲𝓵𝓵𝓾𝓪', lines), [tm.jid])
+        const caption = E.buildProfileCaption(targetEco, tm.tag)
+        const avatarUrl = await E.profileAvatarUrl(conn, tm.jid)
+        await E.sendProfileCard(conn, from, msg, caption, [tm.jid], avatarUrl)
         break
     }
 
