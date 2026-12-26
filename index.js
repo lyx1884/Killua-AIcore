@@ -190,23 +190,78 @@ function getCommandFromBody(body, prefixes) {
     return body.slice(matched.length).trim().split(/ +/)[0].toLowerCase()
 }
 
+function getPrimaryControlMatch(body, extraPrefixes = []) {
+    if (!body || typeof body !== 'string') return null
+    const prefixes = [...new Set(['.', '!', '/', '#', ...(Array.isArray(extraPrefixes) ? extraPrefixes : [extraPrefixes])].filter(p => typeof p === 'string' && p))]
+    prefixes.sort((a, b) => b.length - a.length)
+    for (const prefix of prefixes) {
+        if (!body.startsWith(prefix)) continue
+        const commandText = body.slice(prefix.length).trim()
+        const command = commandText.split(/ +/)[0].toLowerCase()
+        if (command === 'setprimary' || command === 'delprimary') {
+            return { prefix, command, commandText }
+        }
+    }
+    return null
+}
+
+async function collectPrimaryIds(conn, jid, groupId) {
+    const ids = new Set()
+    const add = (value) => {
+        if (!value || typeof value !== 'string') return
+        const norm = decodeJid(value)
+        if (!norm) return
+        ids.add(norm)
+        const base = extractJidBase(norm)
+        if (base) ids.add(base)
+    }
+    add(jid)
+    const resolved = await resolveLidToPnJid(conn, groupId, jid)
+    add(resolved)
+    if (groupId?.endsWith('@g.us')) {
+        try {
+            const meta = await getGroupMetadataCached(conn, groupId)
+            const participants = Array.isArray(meta?.participants) ? meta.participants : []
+            const found = participants.find(p => {
+                const candidates = [p?.id, p?.lid, p?.phoneNumber, p?.jid].filter(Boolean).map(v => decodeJid(String(v)))
+                return candidates.some(c => ids.has(c) || ids.has(extractJidBase(c)))
+            })
+            if (found) {
+                add(found.id)
+                add(found.lid)
+                add(found.jid)
+                if (found.phoneNumber) {
+                    const phone = String(found.phoneNumber)
+                    add(phone.includes('@') ? phone : phone + '@s.whatsapp.net')
+                }
+            }
+        } catch {}
+    }
+    return ids
+}
+
 async function isBotMatchingPrimary(conn, rawPrimary, groupId) {
     if (!conn?.user || !rawPrimary) return false
     const primaryJid = decodeJid(String(rawPrimary).trim())
-    const primaryBase = extractJidBase(primaryJid)
-    if (!primaryJid || !primaryBase) return false
+    if (!primaryJid) return false
 
     const botIds = await getBotIdentifiers(conn)
-    if (botIds.has(primaryJid)) return true
-
-    if (primaryJid.endsWith('@lid')) {
-        const resolvedPn = await resolveLidToPnJid(conn, groupId, primaryJid)
-        if (resolvedPn && botIds.has(decodeJid(resolvedPn))) return true
+    const botSet = new Set()
+    for (const bid of botIds) {
+        const norm = decodeJid(bid)
+        if (!norm) continue
+        botSet.add(norm)
+        const base = extractJidBase(norm)
+        if (base) botSet.add(base)
+    }
+    for (const extra of await collectPrimaryIds(conn, decodeJid(conn.user?.id || ''), groupId)) botSet.add(extra)
+    if (conn.user?.lid) {
+        for (const extra of await collectPrimaryIds(conn, decodeJid(conn.user.lid), groupId)) botSet.add(extra)
     }
 
-    for (const bid of botIds) {
-        const bBase = extractJidBase(bid)
-        if (bBase && bBase === primaryBase) return true
+    const primaryIds = await collectPrimaryIds(conn, primaryJid, groupId)
+    for (const id of primaryIds) {
+        if (botSet.has(id)) return true
     }
     return false
 }
@@ -695,21 +750,10 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
             const earlyGroupPrefix = global.db?.data?.chats?.[from]?.prefix
             const earlyPrefixes = customPrefix ? [customPrefix] : [...((typeof earlyGroupPrefix === 'string' && earlyGroupPrefix) ? [earlyGroupPrefix] : []), ...getBotPrefixList(conn)]
             const cmdCheck = getCommandFromBody(earlyBody, earlyPrefixes)
+            const controlMatch = getPrimaryControlMatch(earlyBody, earlyPrefixes)
 
-            if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary') {
+            if (cmdCheck !== 'setprimary' && cmdCheck !== 'delprimary' && !controlMatch) {
                 return
-            }
-
-            const connectedPrimary = await findConnectedPrimaryBot(from)
-            if (connectedPrimary) {
-                if (conn !== global.mainConn) return
-                const primaryCmd = getCommandFromBody(earlyBody, getBotPrefixList(connectedPrimary))
-                if (primaryCmd === 'setprimary' || primaryCmd === 'delprimary') return
-            } else {
-                const fallbackConn = global.mainConn?.user
-                    ? global.mainConn
-                    : (global.conns || []).find(c => c?.user && c.isConnected !== false)
-                if (fallbackConn && conn !== fallbackConn) return
             }
         }
     }
@@ -915,8 +959,10 @@ global.processMessage = async function (msg, msgId, connCustom, customPrefix) {
             return conn.sendMessage(from, { text: `🪵*prefijo actual:* ${usedPrefix}` }, { quoted: msg })
         }
 
-        if (usedPrefix !== null && usedPrefix !== undefined && activePrefixList.some(p => p && body.startsWith(p))) {
-            const matchedPrefix = activePrefixList.find(p => p && body.startsWith(p)) || usedPrefix
+        const foreignPrimaryControl = isGroup ? getPrimaryControlMatch(body, [...activePrefixList, customPrefix].filter(Boolean)) : null
+        const ownPrefixMatch = usedPrefix !== null && usedPrefix !== undefined && activePrefixList.some(p => p && body.startsWith(p))
+        if (ownPrefixMatch || foreignPrimaryControl) {
+            const matchedPrefix = ownPrefixMatch ? (activePrefixList.find(p => p && body.startsWith(p)) || usedPrefix) : foreignPrimaryControl.prefix
             const commandText = body.slice(matchedPrefix.length).trim()
             const args = commandText.split(/ +/)
             const command = args.shift().toLowerCase()

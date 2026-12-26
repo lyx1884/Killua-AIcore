@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --max-old-space-size=2048 --dns-result-order=ipv4first --no-warnings index.js",
     "postinstall": "node src/sistema/mini-wa.js",
-    "termux": "node --max-old-space-size=512 --dns-result-order=ipv4first --no-warnings index.js",
+    "termux": "KILLUA_TERMUX=1 node --max-old-space-size=512 --dns-result-order=ipv4first --no-warnings index.js",
     "prefix": "node src/sistema/prefix-termux.js"
   },
   "repository": {

@@ -401,7 +401,9 @@ export const menuContent = (pushName, usedPrefix, botName, dev, isSubBot, body, 
 
     const tituloMenu = `👋🏻 *Hola ${pushName}* *Soy 𝗞𝗶𝗹𝗹𝘂𝗮-AI* *${saludoTexto}*\n\n`;
 
-    const botTypeStr = isSubBot ? 'Sub-Bot' : 'Bot Oficial';
+    const termuxPrefix = String(process.env.PREFIX || '')
+    const runningOnTermux = Boolean(process.env.TERMUX_VERSION) || process.env.KILLUA_TERMUX === '1' || termuxPrefix.includes('com.termux')
+    const botTypeStr = isSubBot ? 'Sub-Bot' : (runningOnTermux ? 'Bot-Termux' : 'Bot Oficial');
 
     const encabezado = `*┏━━━━❏*
 ┃ *Tipo* » \`${botTypeStr}\`
